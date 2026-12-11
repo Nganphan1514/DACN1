@@ -41,11 +41,16 @@ def api_driver_trips():
 @trip_bp.route("/api/driver/trips/start", methods=["POST"])
 @require_role(ROLE_TAI_XE)
 def api_driver_start_trip():
+    from backend.middleware.auth_guard import parse_json_object
+
     tai_xe_id = g.current_user.get("tai_xe_id")
     if not tai_xe_id:
         return jsonify({"success": False, "message": "Tài khoản chưa liên kết hồ sơ tài xế."}), 400
 
-    data = request.get_json(silent=True) or {}
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
+
     chuyen_id, status_code, message = tai_xe_bat_dau_chuyen(
         lich_chay_id=data.get("lich_chay_id"),
         tai_xe_id=tai_xe_id,
@@ -67,11 +72,16 @@ def api_driver_start_trip():
 @trip_bp.route("/api/driver/trips/<int:chuyen_id>/complete", methods=["POST"])
 @require_role(ROLE_TAI_XE)
 def api_driver_complete_trip(chuyen_id):
+    from backend.middleware.auth_guard import parse_json_object
+
     tai_xe_id = g.current_user.get("tai_xe_id")
     if not tai_xe_id:
         return jsonify({"success": False, "message": "Tài khoản chưa liên kết hồ sơ tài xế."}), 400
 
-    data = request.get_json(silent=True) or {}
+    data, err = parse_json_object(allow_empty=True)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
+
     ok, status_code, message = tai_xe_ket_thuc_chuyen(
         chuyen_id=chuyen_id,
         tai_xe_id=tai_xe_id,
@@ -106,7 +116,12 @@ def api_admin_trips():
 @trip_bp.route("/api/admin/trips/<int:chuyen_id>/force-complete", methods=["POST"])
 @require_role(*MANAGER_CONTROL_ROLES)
 def api_admin_force_complete_trip(chuyen_id):
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import parse_json_object
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
+
     ly_do = data.get("ly_do_ngoai_le") or data.get("ly_do")
     ok, status_code, message = quan_ly_ket_thuc_chuyen_ngoai_le(
         chuyen_id=chuyen_id,
@@ -120,11 +135,31 @@ def api_admin_force_complete_trip(chuyen_id):
 @trip_bp.route("/api/admin/devices/<device_id>/connection-logs", methods=["GET"])
 @require_role(*MONITOR_ROLES)
 def api_admin_device_connection_logs(device_id):
-    chuyen_id = request.args.get("chuyen_thuc_te_id")
-    limit = min(int(request.args.get("limit", 50) or 50), 200)
+    raw_chuyen_id = request.args.get("chuyen_thuc_te_id")
+    chuyen_id = None
+    if raw_chuyen_id not in (None, ""):
+        try:
+            chuyen_id = int(raw_chuyen_id)
+        except (TypeError, ValueError):
+            return jsonify({"success": False, "message": "Tham số chuyen_thuc_te_id phải là số nguyên dương."}), 400
+        if chuyen_id <= 0:
+            return jsonify({"success": False, "message": "Tham số chuyen_thuc_te_id phải là số nguyên dương."}), 400
+
+    raw_limit = request.args.get("limit")
+    if raw_limit in (None, ""):
+        limit = 50
+    else:
+        try:
+            parsed_limit = int(raw_limit)
+        except (TypeError, ValueError):
+            return jsonify({"success": False, "message": "Tham số limit phải là số nguyên dương."}), 400
+        if parsed_limit <= 0:
+            return jsonify({"success": False, "message": "Tham số limit phải là số nguyên dương."}), 400
+        limit = min(parsed_limit, 200)
+
     rows = lay_lich_su_ket_noi_camera(
         device_id=device_id,
-        chuyen_thuc_te_id=int(chuyen_id) if chuyen_id else None,
+        chuyen_thuc_te_id=chuyen_id,
         limit=limit,
     )
     return jsonify({"success": True, "data": rows})

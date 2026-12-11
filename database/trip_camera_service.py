@@ -583,7 +583,8 @@ def lay_lich_su_ket_noi_camera(device_id=None, chuyen_thuc_te_id=None, limit=50)
         if chuyen_thuc_te_id:
             where.append("ls.chuyen_thuc_te_id = %s")
             params.append(int(chuyen_thuc_te_id))
-        params.append(int(limit))
+        safe_limit = max(1, min(int(limit), 200))
+        params.append(safe_limit)
         sql = f"""
         SELECT ls.*, x.bien_so
         FROM lich_su_ket_noi_camera ls

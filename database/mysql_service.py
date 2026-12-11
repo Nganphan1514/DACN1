@@ -228,7 +228,11 @@ def verify_password(plain_password, stored_password):
     return stored_password == plain_password, True
 
 
-def kiem_tra_dang_nhap(ten_dang_nhap, mat_khau):
+class DatabaseUnavailableError(RuntimeError):
+    """Loi khi khong the ket noi hoac truy van toi PostgreSQL."""
+
+
+def kiem_tra_dang_nhap(ten_dang_nhap, mat_khau, raise_on_db_error=False):
     try:
         query = """
         SELECT *
@@ -262,6 +266,8 @@ def kiem_tra_dang_nhap(ten_dang_nhap, mat_khau):
 
     except Exception as e:
         print("Login error:", e)
+        if raise_on_db_error:
+            raise DatabaseUnavailableError("Không thể kết nối cơ sở dữ liệu.") from e
         return None
 
 

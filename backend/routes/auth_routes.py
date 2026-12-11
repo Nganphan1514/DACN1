@@ -20,12 +20,33 @@ def login_page():
 @auth_bp.route("/api/login", methods=["POST"])
 @auth_bp.route("/api/auth/login", methods=["POST"])
 def api_login():
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import parse_json_object
+    from database.mysql_service import DatabaseUnavailableError
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
 
     ten_dang_nhap = data.get("ten_dang_nhap")
     mat_khau = data.get("mat_khau")
+    if (
+        not isinstance(ten_dang_nhap, str)
+        or not ten_dang_nhap.strip()
+        or not isinstance(mat_khau, str)
+        or not mat_khau
+    ):
+        return jsonify({
+            "success": False,
+            "message": "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.",
+        }), 400
 
-    user = kiem_tra_dang_nhap(ten_dang_nhap, mat_khau)
+    try:
+        user = kiem_tra_dang_nhap(ten_dang_nhap.strip(), mat_khau, raise_on_db_error=True)
+    except DatabaseUnavailableError:
+        return jsonify({
+            "success": False,
+            "message": "Dịch vụ đăng nhập tạm thời không khả dụng. Vui lòng thử lại sau.",
+        }), 503
 
     if not user:
         return jsonify({

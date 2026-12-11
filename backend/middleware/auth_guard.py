@@ -207,6 +207,23 @@ def require_permission(permission):
     return decorator
 
 
+def parse_json_object(allow_empty=False):
+    """
+    Giai ma payload JSON va bat buoc phai la JSON object (dict).
+    Tra ve (dict_data, None) khi hop le hoac (None, error_message) khi sai kieu/cu phap.
+    """
+    raw = request.get_data(cache=True, as_text=True) or ""
+    if not raw.strip():
+        if allow_empty:
+            return {}, None
+        return None, "Dữ liệu JSON không được để trống và phải là JSON object."
+
+    parsed = request.get_json(silent=True)
+    if not isinstance(parsed, dict):
+        return None, "Dữ liệu JSON không hợp lệ (phải là JSON object)."
+    return parsed, None
+
+
 def resolve_driver_id(requested_tai_xe_id=None):
     """
     Chong IDOR:
