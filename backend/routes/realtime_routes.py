@@ -41,23 +41,38 @@ _recent_events = deque(maxlen=20)
 
 
 def broadcast_event(event_data):
+    from core.ops_rules import co_quyen_trong_pham_vi
+
     _recent_events.append(event_data)
+    target_scope = {
+        "cong_ty_id": event_data.get("cong_ty_id"),
+        "chi_nhanh_id": event_data.get("chi_nhanh_id"),
+        "doi_xe_id": event_data.get("doi_xe_id"),
+    }
+    has_target_scope = any(v is not None for v in target_scope.values())
+
     with _sub_lock:
         dead = []
-        for q in _subscribers:
+        for entry in _subscribers:
+            q, sub_scope = entry if isinstance(entry, tuple) else (entry, None)
+            if has_target_scope and isinstance(sub_scope, dict):
+                if not co_quyen_trong_pham_vi(sub_scope, target_scope):
+                    continue
             try:
                 q.put_nowait(event_data)
             except queue.Full:
-                dead.append(q)
-        for q in dead:
-            if q in _subscribers:
-                _subscribers.remove(q)
+                dead.append(entry)
+        for entry in dead:
+            if entry in _subscribers:
+                _subscribers.remove(entry)
 
 
 @realtime_bp.route("/api/internal/alert-event", methods=["POST"])
 def api_internal_alert_event():
+    import hmac
+
     api_key = request.headers.get("X-Internal-Key", "")
-    if api_key != INTERNAL_API_KEY:
+    if not hmac.compare_digest(str(api_key), str(INTERNAL_API_KEY)):
         return jsonify({
             "success": False,
             "message": "Unauthorized internal event key."
@@ -121,8 +136,10 @@ def api_internal_alert_event():
 
 @realtime_bp.route("/api/internal/device-heartbeat", methods=["POST"])
 def api_internal_device_heartbeat():
+    import hmac
+
     api_key = request.headers.get("X-Internal-Key", "")
-    if api_key != INTERNAL_API_KEY:
+    if not hmac.compare_digest(str(api_key), str(INTERNAL_API_KEY)):
         return jsonify({"success": False, "message": "Unauthorized internal key."}), 401
 
     data = request.get_json(silent=True) or {}
@@ -292,16 +309,19 @@ def api_register_push_token():
 def api_unregister_push_token():
     data = request.get_json(silent=True) or {}
     token = (data.get("expo_push_token") or "").strip()
-    ok = xoa_expo_push_token(token)
+    ok = xoa_expo_push_token(token, tai_khoan_id=g.current_user["id"])
     return jsonify({"success": ok})
 
 
 @realtime_bp.route("/api/admin/events", methods=["GET"])
 @require_role(*MONITOR_ROLES)
 def api_admin_events():
+    from backend.middleware.auth_guard import get_current_scope
+
     client_queue = queue.Queue(maxsize=50)
+    sub_entry = (client_queue, get_current_scope())
     with _sub_lock:
-        _subscribers.append(client_queue)
+        _subscribers.append(sub_entry)
 
     def event_stream():
         try:
@@ -315,8 +335,8 @@ def api_admin_events():
                     yield ": heartbeat\n\n"
         finally:
             with _sub_lock:
-                if client_queue in _subscribers:
-                    _subscribers.remove(client_queue)
+                if sub_entry in _subscribers:
+                    _subscribers.remove(sub_entry)
 
     return Response(
         stream_with_context(event_stream()),

@@ -67,6 +67,8 @@ def send_expo_push_messages(tokens, title, body, data=None):
 
 
 def send_alert_push_to_managers(event):
+    from core.ops_rules import MONITOR_ROLES
+
     event_type = event.get("type", "ALERT")
     driver_name = event.get("driver_name") or "Chưa xác định"
     vehicle_name = event.get("vehicle_name") or "N/A"
@@ -75,23 +77,32 @@ def send_alert_push_to_managers(event):
     title = f"{ALERT_TITLES.get(event_type, 'Cảnh báo hệ thống')} • {vehicle_name}"
     body = f"{driver_name}: {message}"
 
-    tokens = lay_danh_sach_push_token(vai_tro="quan_ly")
+    tokens = lay_danh_sach_push_token(
+        vai_tro_list=MONITOR_ROLES,
+        doi_xe_id=event.get("doi_xe_id"),
+    )
     if not tokens:
         return False
 
-    return send_expo_push_messages(
-        tokens=tokens,
-        title=title,
-        body=body,
-        data={
-            "type": event_type,
-            "driver_name": driver_name,
-            "vehicle_name": vehicle_name,
-            "snapshot_url": event.get("snapshot_url"),
-            "risk_score": event.get("risk_score", 0),
-            "timestamp": event.get("timestamp"),
-        },
-    )
+    # Expo Push API gioi han toi da 100 thong bao moi request
+    ok_any = False
+    for i in range(0, len(tokens), 100):
+        batch = tokens[i : i + 100]
+        if send_expo_push_messages(
+            tokens=batch,
+            title=title,
+            body=body,
+            data={
+                "type": event_type,
+                "driver_name": driver_name,
+                "vehicle_name": vehicle_name,
+                "snapshot_url": event.get("snapshot_url"),
+                "risk_score": event.get("risk_score", 0),
+                "timestamp": event.get("timestamp"),
+            },
+        ):
+            ok_any = True
+    return ok_any
 
 
 def send_alert_push_to_managers_async(event):

@@ -852,12 +852,16 @@ function filterVehicles() {
     const keyword = document
         .getElementById("searchVehicle")
         .value
+        .trim()
         .toLowerCase();
 
     document
         .querySelectorAll(".vehicle-card")
         .forEach(card => {
-            const text = card.innerText.toLowerCase();
+            const inputText = Array.from(card.querySelectorAll("input, select, textarea"))
+                .map(el => el.value || "")
+                .join(" ");
+            const text = (card.innerText + " " + inputText).toLowerCase();
 
             card.style.display =
                 text.includes(keyword)

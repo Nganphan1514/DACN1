@@ -222,9 +222,31 @@ def resolve_driver_id(requested_tai_xe_id=None):
         if requested_tai_xe_id in (None, ""):
             return None, False
         try:
-            return int(requested_tai_xe_id), True
+            target_id = int(requested_tai_xe_id)
         except (TypeError, ValueError):
             return None, False
+
+        # Kiem tra pham vi to chuc doi voi vai tro quan tri co scope (khong phai admin_he_thong)
+        if user.get("vai_tro") != "admin_he_thong":
+            try:
+                from database.mysql_service import db
+
+                row = db.fetch_one(
+                    """
+                    SELECT tx.doi_xe_id, dx.chi_nhanh_id, cn.cong_ty_id
+                    FROM tai_xe tx
+                    LEFT JOIN doi_xe dx ON tx.doi_xe_id = dx.id
+                    LEFT JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
+                    WHERE tx.id = %s LIMIT 1
+                    """,
+                    (target_id,),
+                )
+                if row and any(row.get(k) is not None for k in ("cong_ty_id", "chi_nhanh_id", "doi_xe_id")):
+                    if not co_quyen_trong_pham_vi(get_current_scope(user), row):
+                        return None, False
+            except Exception:
+                pass
+        return target_id, True
 
     if user.get("vai_tro") != ROLE_TAI_XE:
         return None, False

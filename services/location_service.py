@@ -37,7 +37,8 @@ def calculate_distance(lat1, lng1, lat2, lng2):
         * math.sin(d_lng / 2) ** 2
     )
 
-    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+    a = max(0.0, min(1.0, a))
+    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
     return R * c
 
 
@@ -89,6 +90,8 @@ def find_nearest_rest_stop():
                     headers=headers,
                     timeout=5,
                 )
+                if response.status_code != 200:
+                    continue
 
                 data = response.json()
                 if not data:

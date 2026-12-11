@@ -436,19 +436,19 @@ def _register_unicode_fonts(base_dir):
 @admin_bp.route("/api/admin/export-pdf")
 @require_role(*ADMIN_PANEL_ROLES)
 def export_admin_pdf():
+    import io
+    from xml.sax.saxutils import escape as xml_escape
+
     data = lay_admin_analytics()
     tu_ngay = request.args.get("from")
     den_ngay = request.args.get("to")
 
     base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    export_dir = os.path.join(base_dir, "exports")
-    os.makedirs(export_dir, exist_ok=True)
-
-    file_path = os.path.join(export_dir, "bao_cao_thong_ke.pdf")
     font_regular, font_bold = _register_unicode_fonts(base_dir)
 
+    pdf_buffer = io.BytesIO()
     doc = SimpleDocTemplate(
-        file_path,
+        pdf_buffer,
         pagesize=A4,
         leftMargin=2 * cm,
         rightMargin=2 * cm,
@@ -496,7 +496,7 @@ def export_admin_pdf():
     if tu_ngay or den_ngay:
         elements.append(
             Paragraph(
-                f"Phạm vi lọc: {tu_ngay or '...'} đến {den_ngay or '...'}",
+                f"Phạm vi lọc: {xml_escape(tu_ngay or '...')} đến {xml_escape(den_ngay or '...')}",
                 normal_style,
             )
         )
@@ -582,9 +582,11 @@ def export_admin_pdf():
     elements.append(incident_table)
 
     doc.build(elements)
+    pdf_buffer.seek(0)
 
     return send_file(
-        file_path,
+        pdf_buffer,
+        mimetype="application/pdf",
         as_attachment=True,
         download_name="bao_cao_thong_ke.pdf"
     )

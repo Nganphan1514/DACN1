@@ -80,6 +80,8 @@ class EyeCalibration:
 
         if self.start_time is None:
             return 0
+        if self.duration <= 0:
+            return 99
 
         elapsed = time.time() - self.start_time
         return min(99, int((elapsed / self.duration) * 100))

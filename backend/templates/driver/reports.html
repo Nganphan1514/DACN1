@@ -193,7 +193,7 @@ async function guiBaoCao() {
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify({
                 tai_xe_id: Number(taiXeId),
-                xe_id: 1,
+                xe_id: null,
                 lich_chay_id: null,
                 tieu_de: title,
                 loai_su_co: type,
@@ -274,7 +274,7 @@ function renderReports(rows) {
 
         box.innerHTML += `
             <div class="report-card rounded-3xl p-5 border ${style.card} shadow-lg"
-                 data-status="${item.trang_thai || ""}">
+                 data-status="${UI.escHtml(item.trang_thai || "")}">
                 <div class="flex justify-between items-start gap-3 mb-4">
                     <div class="flex items-center gap-3">
                         <div class="w-12 h-12 rounded-2xl bg-slate-950/40 border border-slate-700 flex items-center justify-center">
@@ -282,31 +282,31 @@ function renderReports(rows) {
                         </div>
 
                         <div>
-                            <h2 class="font-black text-lg">${item.tieu_de || "Không có tiêu đề"}</h2>
-                            <p class="text-sm text-slate-400">${reportTypeText(item.loai_su_co)}</p>
+                            <h2 class="font-black text-lg">${UI.escHtml(item.tieu_de || "Không có tiêu đề")}</h2>
+                            <p class="text-sm text-slate-400">${UI.escHtml(reportTypeText(item.loai_su_co))}</p>
                         </div>
                     </div>
 
                     <span class="px-3 py-1 rounded-full text-xs font-bold ${style.badge}">
-                        ${style.text}
+                        ${UI.escHtml(style.text)}
                     </span>
                 </div>
 
                 <div class="mb-4 bg-slate-950/40 border border-slate-800 rounded-2xl p-4">
                     <p class="text-xs text-slate-400 uppercase font-bold mb-1">Nội dung</p>
-                    <p class="text-slate-200 leading-relaxed">${item.noi_dung || "Không có nội dung"}</p>
+                    <p class="text-slate-200 leading-relaxed whitespace-pre-wrap">${UI.escHtml(item.noi_dung || "Không có nội dung")}</p>
                 </div>
 
                 ${item.phan_hoi_quan_ly ? `
                     <div class="mb-4 bg-green-600/10 border border-green-500/30 rounded-2xl p-4">
                         <p class="text-xs text-green-300 uppercase font-bold mb-1">Phản hồi quản lý</p>
-                        <p class="text-green-100 leading-relaxed">${item.phan_hoi_quan_ly}</p>
+                        <p class="text-green-100 leading-relaxed whitespace-pre-wrap">${UI.escHtml(item.phan_hoi_quan_ly)}</p>
                     </div>
                 ` : ""}
 
                 <div class="text-xs text-slate-500 flex items-center gap-1">
                     <span class="material-icons-round text-base">schedule</span>
-                    ${item.created_at || "Không rõ thời gian"}
+                    ${UI.escHtml(item.created_at || "Không rõ thời gian")}
                 </div>
             </div>
         `;

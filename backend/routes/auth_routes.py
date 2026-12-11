@@ -52,6 +52,7 @@ def api_login():
         "cong_ty_id": user.get("cong_ty_id"),
         "chi_nhanh_id": user.get("chi_nhanh_id"),
         "doi_xe_id": doi_xe_id,
+        "tv": token_version,
         "scope": {
             "cong_ty_id": user.get("cong_ty_id"),
             "chi_nhanh_id": user.get("chi_nhanh_id"),

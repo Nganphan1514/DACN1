@@ -1,8 +1,10 @@
+import csv
 import json
 import os
+from collections import Counter
 
 import joblib
-import pandas as pd
+import numpy as np
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.model_selection import (
     GroupKFold,
@@ -31,24 +33,43 @@ V2_FEATURES = ["EAR", "MAR", "Pitch", "Yaw", "PERCLOS"]
 LEGACY_FEATURES = ["EAR", "MAR"]
 
 
-def clean_outliers(df):
+def load_csv_rows(csv_path):
+    with open(csv_path, mode="r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = list(reader.fieldnames or [])
+        rows = list(reader)
+    return fieldnames, rows
+
+
+def clean_outliers(rows, feature_cols):
     """
     Loc bo cac mau nhieu ro ret do chop mat luc bam phim hoac loi landmark:
     - Loai gia tri EAR <= 0 hoac NaN
     - Nhan 0 (Tinh tao): loai mau EAR < 0.16 (dinh chop mat)
     - Nhan 2 (Buon ngu): loai mau EAR > 0.28 (mat dang mo to)
     """
-    before = len(df)
-    df = df.dropna().copy()
-    df = df[df["EAR"] > 0]
+    before = len(rows)
+    cleaned = []
+    for row in rows:
+        try:
+            feats = [float(row[c]) for c in feature_cols]
+            lbl = int(float(row["Label"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if any(np.isnan(v) or np.isinf(v) for v in feats):
+            continue
+        ear = feats[0]
+        if ear <= 0:
+            continue
+        if lbl == 0 and ear < 0.16:
+            continue
+        if lbl == 2 and ear > 0.28:
+            continue
+        cleaned.append((feats, lbl, str(row.get("SessionId") or "")))
 
-    mask_noise_awake = (df["Label"] == 0) & (df["EAR"] < 0.16)
-    mask_noise_drowsy = (df["Label"] == 2) & (df["EAR"] > 0.28)
-    df = df[~(mask_noise_awake | mask_noise_drowsy)]
-
-    removed = before - len(df)
-    print(f"Da loc {removed} mau nhieu (con lai {len(df)} mau sach).")
-    return df
+    removed = before - len(cleaned)
+    print(f"Da loc {removed} mau nhieu (con lai {len(cleaned)} mau sach).")
+    return cleaned
 
 
 def choose_dataset():
@@ -57,40 +78,50 @@ def choose_dataset():
     Nguoc lai dung dataset legacy (EAR, MAR).
     """
     if os.path.exists(V2_DATASET_PATH):
-        df_v2 = pd.read_csv(V2_DATASET_PATH)
-        if all(col in df_v2.columns for col in V2_FEATURES + ["Label"]):
-            counts = df_v2["Label"].value_counts()
-            if len(df_v2) >= 150 and len(counts) == 3 and counts.min() >= 30:
+        cols, rows_v2 = load_csv_rows(V2_DATASET_PATH)
+        if all(col in cols for col in V2_FEATURES + ["Label"]):
+            counts = Counter()
+            for r in rows_v2:
+                try:
+                    counts[int(float(r["Label"]))] += 1
+                except (KeyError, TypeError, ValueError):
+                    pass
+            if len(rows_v2) >= 150 and len(counts) == 3 and min(counts.values()) >= 30:
                 print(f"Su dung dataset v2 (5 dac trung): {V2_DATASET_PATH}")
-                return df_v2, V2_FEATURES, "v2_5features"
+                return cols, rows_v2, V2_FEATURES, "v2_5features"
 
     if not os.path.exists(LEGACY_DATASET_PATH):
         raise FileNotFoundError(f"Khong tim thay dataset: {LEGACY_DATASET_PATH}")
 
     print(f"Su dung dataset legacy (2 dac trung EAR, MAR): {LEGACY_DATASET_PATH}")
-    return pd.read_csv(LEGACY_DATASET_PATH), LEGACY_FEATURES, "legacy_2features"
+    cols, rows_legacy = load_csv_rows(LEGACY_DATASET_PATH)
+    return cols, rows_legacy, LEGACY_FEATURES, "legacy_2features"
 
 
 def train():
-    df, feature_cols, dataset_mode = choose_dataset()
-    df = clean_outliers(df)
+    cols, raw_rows, feature_cols, dataset_mode = choose_dataset()
+    cleaned = clean_outliers(raw_rows, feature_cols)
 
+    X = np.array([item[0] for item in cleaned], dtype=np.float64)
+    y = np.array([item[1] for item in cleaned], dtype=int)
+    session_ids = np.array([item[2] for item in cleaned], dtype=str)
+
+    label_counts = Counter(int(v) for v in y)
     print("\n===== PHAN BO NHAN SAU KHI LAM SACH =====")
-    print(df["Label"].value_counts().sort_index())
-
-    X = df[feature_cols]
-    y = df["Label"].astype(int)
+    for k in sorted(label_counts):
+        print(f"  Label {k}: {label_counts[k]}")
 
     # P0+ REV-10: Chong Data Leakage giua cac frame cung phien/nguoi bang GroupKFold
-    has_groups = "SessionId" in df.columns and df["SessionId"].nunique() >= 2
-    groups = df["SessionId"].astype(str) if has_groups else None
+    unique_sessions = {s for s in session_ids if s}
+    has_groups = "SessionId" in cols and len(unique_sessions) >= 2
+    groups = session_ids if has_groups else None
 
     if has_groups:
         gss = GroupShuffleSplit(n_splits=1, test_size=0.2, random_state=42)
         train_idx, test_idx = next(gss.split(X, y, groups))
-        X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
-        y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
-        cv_splits = min(5, int(groups.nunique()))
+        X_train, X_test = X[train_idx], X[test_idx]
+        y_train, y_test = y[train_idx], y[test_idx]
+        cv_splits = min(5, len(unique_sessions))
         cv = GroupKFold(n_splits=cv_splits)
         cv_strategy = f"GroupKFold({cv_splits})_by_SessionId"
     else:
@@ -154,8 +185,8 @@ def train():
         "dataset_mode": dataset_mode,
         "features": feature_cols,
         "cv_strategy": cv_strategy,
-        "num_samples": int(len(df)),
-        "label_counts": {str(k): int(v) for k, v in y.value_counts().sort_index().items()},
+        "num_samples": int(len(cleaned)),
+        "label_counts": {str(k): int(label_counts[k]) for k in sorted(label_counts)},
         "test_accuracy": round(float(accuracy) * 100, 2),
         "cv_macro_f1": round(float(cv_scores.mean()) * 100, 2),
     }

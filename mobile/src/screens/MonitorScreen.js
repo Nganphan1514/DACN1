@@ -26,6 +26,7 @@ export default function MonitorScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef(null);
   const runningRef = useRef(false);
+  const sessionIdRef = useRef(0);
   const lastVoiceRef = useRef(0);
 
   const [monitoring, setMonitoring] = useState(false);
@@ -45,6 +46,7 @@ export default function MonitorScreen() {
   useEffect(() => {
     return () => {
       runningRef.current = false;
+      sessionIdRef.current += 1;
       Speech.stop();
     };
   }, []);
@@ -77,8 +79,8 @@ export default function MonitorScreen() {
     }
   }
 
-  async function loopAnalyze() {
-    while (runningRef.current) {
+  async function loopAnalyze(mySession) {
+    while (runningRef.current && sessionIdRef.current === mySession) {
       const start = Date.now();
       try {
         if (cameraRef.current) {
@@ -88,7 +90,7 @@ export default function MonitorScreen() {
             skipProcessing: true,
           });
 
-          if (!runningRef.current) break;
+          if (!runningRef.current || sessionIdRef.current !== mySession) break;
 
           if (photo?.base64) {
             const res = await apiRequest("/api/ai/analyze-frame", {
@@ -98,6 +100,8 @@ export default function MonitorScreen() {
                 image: `data:image/jpeg;base64,${photo.base64}`,
               }),
             });
+
+            if (!runningRef.current || sessionIdRef.current !== mySession) break;
 
             if (res.data?.success && res.data.data) {
               setErrorMsg("");
@@ -110,7 +114,9 @@ export default function MonitorScreen() {
           }
         }
       } catch (e) {
-        setErrorMsg("Mất kết nối tới máy chủ AI. Đang thử lại...");
+        if (runningRef.current && sessionIdRef.current === mySession) {
+          setErrorMsg("Mất kết nối tới máy chủ AI. Đang thử lại...");
+        }
       }
 
       const elapsed = Date.now() - start;
@@ -122,6 +128,7 @@ export default function MonitorScreen() {
   async function toggleMonitoring() {
     if (monitoring) {
       runningRef.current = false;
+      sessionIdRef.current += 1;
       setMonitoring(false);
       Speech.stop();
       apiRequest("/api/ai/reset-monitor", {
@@ -131,9 +138,11 @@ export default function MonitorScreen() {
       setResult((prev) => ({ ...prev, status: "TAM DUNG", reasons: [] }));
     } else {
       setErrorMsg("");
+      sessionIdRef.current += 1;
+      const mySession = sessionIdRef.current;
       runningRef.current = true;
       setMonitoring(true);
-      loopAnalyze();
+      loopAnalyze(mySession);
     }
   }
 

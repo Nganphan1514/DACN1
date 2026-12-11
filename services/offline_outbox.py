@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 import json
 import os
 import sqlite3
@@ -22,12 +23,20 @@ class OfflineOutbox:
     def __init__(self, db_path=DEFAULT_OUTBOX_DB, max_rows=5000):
         self.db_path = db_path
         self.max_rows = max(1, int(max_rows))
-        os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+        parent_dir = os.path.dirname(self.db_path)
+        if parent_dir:
+            os.makedirs(parent_dir, exist_ok=True)
         self._lock = threading.Lock()
         self._init_db()
 
+    @contextmanager
     def _connect(self):
-        return sqlite3.connect(self.db_path, timeout=10)
+        conn = sqlite3.connect(self.db_path, timeout=10)
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _init_db(self):
         with self._lock, self._connect() as conn:
@@ -154,6 +163,21 @@ class OfflineOutbox:
                         conn.commit()
             except Exception as e:
                 logger.warning("Outbox flush failed for %s (%s): %s", task_type, event_id, e)
+                next_retries = int(retries or 0) + 1
+                new_status = "DEAD_LETTER" if next_retries >= max_retries else "PENDING"
+                try:
+                    with self._lock, self._connect() as conn:
+                        conn.execute(
+                            """
+                            UPDATE outbox_events
+                            SET retries = ?, status = ?, last_error = ?
+                            WHERE id = ?
+                            """,
+                            (next_retries, new_status, str(e)[:250], row_id),
+                        )
+                        conn.commit()
+                except Exception:
+                    pass
         return synced
 
 

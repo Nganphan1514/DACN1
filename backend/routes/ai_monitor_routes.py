@@ -150,7 +150,7 @@ def api_analyze_frame():
     session = _get_driver_session(resolved_id)
     analyzer = session["analyzer"]
 
-    h, w, _ = frame.shape
+    h, w = frame.shape[:2]
     face_landmarks, ear, mar, _annotated = detect_face_features(frame)
 
     if face_landmarks is None:
@@ -175,11 +175,12 @@ def api_analyze_frame():
     current_hour = datetime.now().hour
     is_dangerous_hour = (0 <= current_hour <= 5) or (13 <= current_hour <= 15)
 
-    current_perclos = (
-        sum(analyzer.eye_window) / len(analyzer.eye_window)
-        if len(analyzer.eye_window) >= analyzer.min_perclos_frames
-        else 0.0
-    )
+    with _state_lock:
+        current_perclos = (
+            sum(analyzer.eye_window) / len(analyzer.eye_window)
+            if len(analyzer.eye_window) >= analyzer.min_perclos_frames
+            else 0.0
+        )
 
     ai_out = predict_proba_dict(
         ear=ear,
@@ -201,15 +202,21 @@ def api_analyze_frame():
             is_dangerous_hour=is_dangerous_hour,
             now=now,
         )
+        status = result["status"]
+        risk_score = result["risk_score"]
 
-    status = result["status"]
-    risk_score = result["risk_score"]
+        # Luu log DB + ban canh bao neu phat hien bat thuong (co cooldown chong spam)
+        should_save = status in ("MET MOI", "BUON NGU", "MAT TAP TRUNG") and (
+            status != session["last_saved_status"]
+            or (now - session["last_save_time"]) >= MOBILE_SAVE_INTERVAL
+        )
+        if should_save:
+            session["last_saved_status"] = status
+            session["last_save_time"] = now
 
-    # Luu log DB + ban canh bao neu phat hien bat thuong (co cooldown chong spam)
-    should_save = status in ("MET MOI", "BUON NGU", "MAT TAP TRUNG") and (
-        status != session["last_saved_status"]
-        or (now - session["last_save_time"]) >= MOBILE_SAVE_INTERVAL
-    )
+        should_snapshot = status == "BUON NGU" and (now - session["last_snapshot_time"]) >= MOBILE_SNAPSHOT_INTERVAL
+        if should_snapshot:
+            session["last_snapshot_time"] = now
 
     if should_save:
         xe_info = lay_xe_theo_tai_xe(resolved_id)
@@ -222,11 +229,8 @@ def api_analyze_frame():
             mar=mar,
             risk_score=risk_score,
         )
-        session["last_saved_status"] = status
-        session["last_save_time"] = now
 
-    if status == "BUON NGU" and (now - session["last_snapshot_time"]) >= MOBILE_SNAPSHOT_INTERVAL:
-        session["last_snapshot_time"] = now
+    if should_snapshot:
         tx_info = lay_tai_xe_theo_id(resolved_id)
         xe_info = lay_xe_theo_tai_xe(resolved_id)
         driver_name = tx_info["ho_ten"] if tx_info else f"Tài xế #{resolved_id}"

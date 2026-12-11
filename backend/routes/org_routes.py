@@ -117,6 +117,7 @@ def api_update_branch(chi_nhanh_id):
         trang_thai=data.get("trang_thai"),
         actor_id=g.current_user["id"],
         actor_role=g.current_user["vai_tro"],
+        actor_scope=get_current_scope(),
     )
     return jsonify({
         "success": ok,
@@ -169,6 +170,7 @@ def api_update_fleet(doi_xe_id):
         trang_thai=data.get("trang_thai"),
         actor_id=g.current_user["id"],
         actor_role=g.current_user["vai_tro"],
+        actor_scope=get_current_scope(),
     )
     return jsonify({
         "success": ok,
@@ -187,6 +189,7 @@ def api_transfer_fleet():
         ly_do=data.get("ly_do"),
         actor_id=g.current_user["id"],
         actor_role=g.current_user["vai_tro"],
+        actor_scope=get_current_scope(),
     )
     return jsonify({"success": ok, "message": msg}), 200 if ok else 400
 
@@ -218,11 +221,14 @@ def api_create_account():
     scope = get_current_scope()
     vai_tro = (data.get("vai_tro") or "").strip()
 
-    # Quan tri cong ty khong duoc tao tai khoan admin_he_thong
+    # Quan tri cong ty khong duoc tao tai khoan admin_he_thong hoac tai khoan cho cong ty khac
     if scope["vai_tro"] == ROLE_QUAN_TRI_CONG_TY and vai_tro == ROLE_ADMIN_HE_THONG:
         return jsonify({"success": False, "message": "Bạn không có quyền tạo tài khoản Quản trị hệ thống."}), 403
 
     cong_ty_id = data.get("cong_ty_id") or scope.get("cong_ty_id")
+    if scope["vai_tro"] != ROLE_ADMIN_HE_THONG and scope.get("cong_ty_id") and int(cong_ty_id or 0) != int(scope["cong_ty_id"]):
+        return jsonify({"success": False, "message": "Không thể tạo tài khoản ngoài công ty bạn quản lý."}), 403
+
     new_id, msg = tao_tai_khoan_he_thong(
         ten_dang_nhap=data.get("ten_dang_nhap"),
         mat_khau=data.get("mat_khau"),
@@ -247,6 +253,8 @@ def api_update_account(tai_khoan_id):
 
     if scope["vai_tro"] != ROLE_ADMIN_HE_THONG and vai_tro_moi == ROLE_ADMIN_HE_THONG:
         return jsonify({"success": False, "message": "Không có quyền gán vai trò Quản trị hệ thống."}), 403
+    if scope["vai_tro"] == ROLE_QUAN_LY and vai_tro_moi in (ROLE_ADMIN_HE_THONG, ROLE_QUAN_TRI_CONG_TY):
+        return jsonify({"success": False, "message": "Quản lý không có quyền gán vai trò Quản trị công ty hoặc Quản trị hệ thống."}), 403
 
     ok, msg = cap_nhat_tai_khoan_va_quyen(
         tai_khoan_id=tai_khoan_id,
@@ -258,11 +266,13 @@ def api_update_account(tai_khoan_id):
         ly_do=data.get("ly_do"),
         actor_id=g.current_user["id"],
         actor_role=g.current_user["vai_tro"],
+        actor_scope=scope,
     )
     if ok:
         # Thu hoi cache ngay lap tuc khi khoa hoac doi quyen tai khoan (AUTH-01)
         invalidate_account_cache(tai_khoan_id)
-    return jsonify({"success": ok, "message": msg}), 200 if ok else 400
+    status_code = 200 if ok else (403 if "không có quyền" in msg.lower() or "ngoài phạm vi" in msg.lower() else 400)
+    return jsonify({"success": ok, "message": msg}), status_code
 
 
 # ============================================================
@@ -272,7 +282,10 @@ def api_update_account(tai_khoan_id):
 @org_bp.route("/api/admin/audit-logs", methods=["GET"])
 @require_role(*AUDIT_VIEW_ROLES)
 def api_list_audit_logs():
-    limit = min(int(request.args.get("limit", 100) or 100), 500)
+    try:
+        limit = max(1, min(int(request.args.get("limit", 100) or 100), 500))
+    except (TypeError, ValueError):
+        limit = 100
     bang = request.args.get("bang_du_lieu")
     data = lay_lich_su_thao_tac(scope=get_current_scope(), limit=limit, bang_du_lieu=bang)
     return jsonify({"success": True, "data": data})

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { apiRequest, DEFAULT_API_URL, STORAGE_KEYS } from "../config/api";
+import { apiRequest, DEFAULT_API_URL, setUnauthorizedHandler, STORAGE_KEYS } from "../config/api";
 import {
   registerForPushNotificationsAsync,
   unregisterPushTokenAsync,
@@ -16,6 +16,16 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    setUnauthorizedHandler(async () => {
+      await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.USER]);
+      setPushToken(null);
+      setToken(null);
+      setUser(null);
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  useEffect(() => {
     async function restoreSession() {
       try {
         const [savedToken, savedUser, savedUrl] = await Promise.all([
@@ -25,11 +35,25 @@ export function AuthProvider({ children }) {
         ]);
         if (savedUrl) setApiUrl(savedUrl);
         if (savedToken && savedUser) {
+          const parsedUser = JSON.parse(savedUser);
           setToken(savedToken);
-          setUser(JSON.parse(savedUser));
-          registerForPushNotificationsAsync().then((pt) => {
-            if (pt) setPushToken(pt);
-          });
+          setUser(parsedUser);
+
+          // Xac thuc lai token voi server de phat hien phien het han / bi khoa
+          const meRes = await apiRequest("/api/auth/me");
+          if (meRes.status === 401) {
+            await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.USER]);
+            setToken(null);
+            setUser(null);
+          } else {
+            if (meRes.ok && meRes.data?.user) {
+              setUser(meRes.data.user);
+              await AsyncStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(meRes.data.user));
+            }
+            registerForPushNotificationsAsync().then((pt) => {
+              if (pt) setPushToken(pt);
+            });
+          }
         }
       } catch (e) {
         console.warn("Restore session error:", e);

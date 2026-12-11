@@ -180,7 +180,7 @@ export default function DashboardScreen() {
               <KpiCard label="Xe đang chạy" value={data?.xe_dang_hoat_dong ?? 0} color={COLORS.safe} icon="car-sport" />
               <KpiCard label="Camera Offline" value={priorityAlerts?.camera_offline ?? 0} color={COLORS.danger} icon="videocam-off" />
               <KpiCard label="AI chờ xác minh" value={priorityAlerts?.su_kien_ai_cho_xac_minh ?? 0} color={COLORS.caution} icon="eye" />
-              <KpiCard label="Khiếu nại chờ" value={priorityAlerts?.khieu_nai_cho_xu_ly ?? 0} color="#a78bfa" icon="gavel" />
+              <KpiCard label="Khiếu nại chờ" value={priorityAlerts?.khieu_nai_cho_xu_ly ?? 0} color="#a78bfa" icon="document-text" />
             </View>
 
             <View style={styles.card}>

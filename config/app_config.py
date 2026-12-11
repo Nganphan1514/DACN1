@@ -8,9 +8,9 @@ except ImportError:
     pass
 
 
-SECRET_KEY = os.getenv("SECRET_KEY", "dacn1-secret-key")
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "dacn1-jwt-secret-key")
-DEBUG = os.getenv("FLASK_DEBUG", "true").lower() == "true"
+SECRET_KEY = os.getenv("SECRET_KEY", "dacn1-dev-secret-key-change-in-production-32bytes")
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "dacn1-dev-jwt-secret-key-change-in-production-32b")
+DEBUG = os.getenv("FLASK_DEBUG", "false").lower() == "true"
 FLASK_HOST = os.getenv("FLASK_HOST", "127.0.0.1")
 FLASK_PORT = int(os.getenv("FLASK_PORT", "5000"))
 

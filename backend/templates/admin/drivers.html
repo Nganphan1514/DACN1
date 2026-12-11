@@ -685,12 +685,16 @@ function filterDrivers() {
     const keyword = document
         .getElementById("searchDriver")
         .value
+        .trim()
         .toLowerCase();
 
     document
         .querySelectorAll(".driver-card")
         .forEach(card => {
-            const text = card.innerText.toLowerCase();
+            const inputText = Array.from(card.querySelectorAll("input, select, textarea"))
+                .map(el => el.value || "")
+                .join(" ");
+            const text = (card.innerText + " " + inputText).toLowerCase();
 
             card.style.display =
                 text.includes(keyword)

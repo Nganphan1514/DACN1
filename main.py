@@ -168,22 +168,13 @@ OUTBOX_FLUSH_INTERVAL = 15
 CAMERA_OCCLUSION_ALERT_SECONDS = 180  # AI-02: Canh bao che/mat camera sau 3 phut
 
 
+_terminate_requested = False
+
+
 def _handle_process_termination(signum, _frame):
-    """FIX-02: Gui goi tin cuoi PROCESS_TERMINATED khi main.py bi tat dot ngot."""
-    try:
-        push_device_heartbeat(
-            device_id=DEVICE_ID,
-            xe_id=VEHICLE_ID,
-            camera_source=str(CAMERA_SOURCE),
-            fps=0.0,
-            status="PROCESS_TERMINATED",
-            outbox_pending=offline_outbox.count_pending(),
-            dead_letter_count=offline_outbox.count_dead_letter(),
-            firmware_version="edge-3.1",
-        )
-    except Exception:
-        pass
-    raise SystemExit(0)
+    """FIX-02: Dat co tat an toan de main loop tu dong giai phong camera va gui PROCESS_TERMINATED (tranh deadlock lock)."""
+    global _terminate_requested
+    _terminate_requested = True
 
 
 signal.signal(signal.SIGINT, _handle_process_termination)
@@ -706,7 +697,10 @@ eye_window = deque(maxlen=300)
 
 # MAIN LOOP
 
-while True:
+session_face_lost_marked = False
+
+try:
+ while not _terminate_requested:
 
     success, frame = cap.read()
 
@@ -805,14 +799,20 @@ while True:
         key_calibration = cv2.waitKey(1) & 0xFF
 
         if key_calibration == ord("q"):
-            break
+            if EDGE_KIOSK_MODE:
+                print("EDGE_KIOSK_MODE=true: Vo hieu hoa phim Q trong luc calibration.")
+            else:
+                break
 
         elif key_calibration == ord("1"):
-            xe_dang_chay = False
-            reset_bo_dem_buon_ngu()
-            reset_calibration_va_nhan_dien()
-            ten_tai_xe = "XE TAM DUNG"
-            print("Da chuyen sang che do XE DUNG - tam dung calibration va nhan dien")
+            if EDGE_KIOSK_MODE:
+                print("EDGE_KIOSK_MODE=true: Vo hieu hoa phim 1 trong luc calibration.")
+            else:
+                xe_dang_chay = False
+                reset_bo_dem_buon_ngu()
+                reset_calibration_va_nhan_dien()
+                ten_tai_xe = "XE TAM DUNG"
+                print("Da chuyen sang che do XE DUNG - tam dung calibration va nhan dien")
 
         continue
     
@@ -851,48 +851,31 @@ while True:
         # Tài xế chỉ được nhận diện lại khi bấm phím 1 tạm dừng rồi phím 2 chạy lại.
 
         # Nếu xe đang dừng thì không xử lý mất dấu phiên
+        # Chi ghi DB 1 lan khi chuyen sang trang thai mat dau & dung bo dem local tranh lech mui gio UTC/UTC+7
         if xe_dang_chay and phien_hien_tai:
+            if not session_face_lost_marked:
+                session_face_lost_marked = True
+                enqueue_db_task(cap_nhat_mat_dau, phien_hien_tai)
 
-            phien = db.fetch_one(
-                """
-                SELECT *
-                FROM phien_lai_xe
-                WHERE id=%s
-                """,
-                (phien_hien_tai,),
-            )
+            lost_seconds = time.time() - face_missing_start_time
+            remaining = LOST_TIMEOUT - lost_seconds
 
-            if phien:
+            if remaining <= WARNING_BEFORE_CLOSE and not close_warning_spoken:
+                session_close_warning()
+                close_warning_spoken = True
 
-                if phien["thoi_diem_mat_dau"] is None:
+            if lost_seconds > LOST_TIMEOUT:
+                dong_phien_lai_xe(phien_hien_tai, ly_do_ket_thuc="AUTO_MAT_DAU_30P")
+                print("Da dong phien (AUTO_MAT_DAU_30P)")
 
-                    cap_nhat_mat_dau(phien_hien_tai)
-
-                else:
-
-                    lost_seconds = (
-                        datetime.now() - phien["thoi_diem_mat_dau"]
-                    ).total_seconds()
-
-                    remaining = LOST_TIMEOUT - lost_seconds
-
-                    if remaining <= WARNING_BEFORE_CLOSE and not close_warning_spoken:
-                        session_close_warning()
-                        close_warning_spoken = True
-
-                    if lost_seconds > LOST_TIMEOUT:
-
-                        dong_phien_lai_xe(phien_hien_tai, ly_do_ket_thuc="AUTO_MAT_DAU_30P")
-
-                        print("Da dong phien (AUTO_MAT_DAU_30P)")
-
-                        phien_hien_tai = None
-                        driver_locked = False
-                        nguoi_lai_hop_le = False
-                        tai_xe_hien_tai = None
-                        ten_tai_xe = "CHUA XAC DINH"
-                        auth_done = False
-                        close_warning_spoken = False
+                phien_hien_tai = None
+                driver_locked = False
+                nguoi_lai_hop_le = False
+                tai_xe_hien_tai = None
+                ten_tai_xe = "CHUA XAC DINH"
+                auth_done = False
+                close_warning_spoken = False
+                session_face_lost_marked = False
 
     
     # CÓ KHUÔN MẶT
@@ -906,9 +889,10 @@ while True:
         face_missing_start_time = None
         occlusion_alert_sent = False
 
-        # Tài xế quay lại thì reset mất dấu phiên
-        if xe_dang_chay and phien_hien_tai:
-            reset_mat_dau(phien_hien_tai)
+        # Tài xế quay lại thì chỉ reset DB đúng 1 lần khi trước đó đang ở trạng thái mất dấu
+        if xe_dang_chay and phien_hien_tai and session_face_lost_marked:
+            session_face_lost_marked = False
+            enqueue_db_task(reset_mat_dau, phien_hien_tai)
             close_warning_spoken = False
 
         
@@ -1029,18 +1013,24 @@ while True:
                 key_auth = cv2.waitKey(1) & 0xFF
 
                 if key_auth == ord("q"):
-                    break
+                    if EDGE_KIOSK_MODE:
+                        print("EDGE_KIOSK_MODE=true: Vo hieu hoa phim Q trong luc nhan dien tai xe.")
+                    else:
+                        break
 
                 elif key_auth == ord("1"):
-                    xe_dang_chay = False
-                    status = "XE DUNG"
-                    color = (0, 255, 255)
+                    if EDGE_KIOSK_MODE:
+                        print("EDGE_KIOSK_MODE=true: Vo hieu hoa phim 1 trong luc nhan dien tai xe.")
+                    else:
+                        xe_dang_chay = False
+                        status = "XE DUNG"
+                        color = (0, 255, 255)
 
-                    reset_bo_dem_buon_ngu()
-                    reset_calibration_va_nhan_dien()
-                    ten_tai_xe = "XE TAM DUNG"
+                        reset_bo_dem_buon_ngu()
+                        reset_calibration_va_nhan_dien()
+                        ten_tai_xe = "XE TAM DUNG"
 
-                    print("Da chuyen sang che do XE DUNG - tam dung nhan dien khuon mat")
+                        print("Da chuyen sang che do XE DUNG - tam dung nhan dien khuon mat")
 
                 continue
 
@@ -1304,5 +1294,20 @@ while True:
         print("Da chuyen sang che do XE DANG CHAY - bat dau calibration lai khi thay khuon mat")
 
 
-cap.release()
-cv2.destroyAllWindows()
+finally:
+    if _terminate_requested:
+        try:
+            push_device_heartbeat(
+                device_id=DEVICE_ID,
+                xe_id=VEHICLE_ID,
+                camera_source=str(CAMERA_SOURCE),
+                fps=0.0,
+                status="PROCESS_TERMINATED",
+                outbox_pending=offline_outbox.count_pending(),
+                dead_letter_count=offline_outbox.count_dead_letter(),
+                firmware_version="edge-3.1",
+            )
+        except Exception:
+            pass
+    cap.release()
+    cv2.destroyAllWindows()

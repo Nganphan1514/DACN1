@@ -166,9 +166,8 @@ def tao_lich_chay_v3(
     if dt_end is None or dt_end <= dt_start:
         return None, 400, "Giờ kết thúc phải lớn hơn giờ bắt đầu (SCH-01)."
 
-    init_status = (trang_thai_ban_dau or "CHO_XAC_NHAN").strip().upper()
-    if init_status not in ("NHAP", "CHO_XAC_NHAN"):
-        init_status = "CHO_XAC_NHAN"
+    # v3_006 CHECK constraint chi cho phep trang thai V3 chuan (khong co 'NHAP')
+    init_status = "CHO_XAC_NHAN"
 
     try:
         with db.transaction() as cur:

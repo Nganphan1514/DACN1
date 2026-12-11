@@ -187,54 +187,55 @@ function toMysqlDateTime(value) {
 
 function toInputDateTime(value) {
     if (!value) return "";
-
-    return String(value)
-        .replace(" ", "T")
-        .slice(0, 16);
+    const str = String(value).trim();
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(str)) {
+        return str.replace(" ", "T").slice(0, 16);
+    }
+    const d = new Date(str);
+    if (Number.isNaN(d.getTime())) return "";
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function formatDateTime(value) {
     if (!value) return "Chưa xác định";
-
-    return String(value)
-        .replace("T", " ")
-        .slice(0, 16);
+    const iso = toInputDateTime(value);
+    return iso ? iso.replace("T", " ") : String(value);
 }
 
 /* ================================================= */
-/* TRẠNG THÁI */
+/* TRẠNG THÁI V3 */
 /* ================================================= */
+function normStatus(status) {
+    const s = String(status || "").trim().toUpperCase();
+    const map = {
+        SAP_CHAY: "CHO_XAC_NHAN",
+        DANG_CHAY: "DANG_THUC_HIEN",
+        TAM_NGUNG: "CHO_XAC_NHAN",
+    };
+    return map[s] || s;
+}
+
 function statusBadge(status) {
-    if (status === "sap_chay") {
-        return "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30";
-    }
-
-    if (status === "dang_chay") {
-        return "bg-green-500/20 text-green-300 border border-green-500/30";
-    }
-
-    if (status === "tam_ngung") {
-        return "bg-yellow-500/20 text-yellow-300 border border-yellow-500/30";
-    }
-
-    if (status === "hoan_thanh") {
-        return "bg-slate-700 text-slate-300 border border-slate-600";
-    }
-
-    if (status === "da_huy") {
-        return "bg-red-500/20 text-red-300 border border-red-500/30";
-    }
-
+    const s = normStatus(status);
+    if (s === "CHO_XAC_NHAN") return "bg-yellow-500/20 text-yellow-300 border border-yellow-500/30";
+    if (s === "DA_XAC_NHAN") return "bg-cyan-500/20 text-cyan-300 border border-cyan-500/30";
+    if (s === "DANG_THUC_HIEN") return "bg-green-500/20 text-green-300 border border-green-500/30";
+    if (s === "HOAN_THANH") return "bg-slate-700 text-slate-300 border border-slate-600";
+    if (s === "BI_TU_CHOI" || s === "KET_THUC_NGOAI_LE") return "bg-orange-500/20 text-orange-300 border border-orange-500/30";
+    if (s === "DA_HUY") return "bg-red-500/20 text-red-300 border border-red-500/30";
     return "bg-slate-700 text-slate-300 border border-slate-600";
 }
 
 function statusText(status) {
-    if (status === "sap_chay") return "Sắp chạy";
-    if (status === "dang_chay") return "Đang diễn ra";
-    if (status === "tam_ngung") return "Tạm ngưng";
-    if (status === "hoan_thanh") return "Hoàn thành";
-    if (status === "da_huy") return "Đã hủy";
-
+    const s = normStatus(status);
+    if (s === "CHO_XAC_NHAN") return "Chờ xác nhận";
+    if (s === "DA_XAC_NHAN") return "Đã xác nhận";
+    if (s === "DANG_THUC_HIEN") return "Đang thực hiện";
+    if (s === "HOAN_THANH") return "Hoàn thành";
+    if (s === "BI_TU_CHOI") return "Bị từ chối";
+    if (s === "KET_THUC_NGOAI_LE") return "Kết thúc ngoại lệ";
+    if (s === "DA_HUY") return "Đã hủy";
     return status || "Chưa xác định";
 }
 
@@ -345,31 +346,31 @@ async function loadSchedules() {
         document
             .getElementById("upcomingSchedules")
             .innerText = data.filter(
-                item => item.trang_thai === "sap_chay"
+                item => ["CHO_XAC_NHAN", "DA_XAC_NHAN"].includes(normStatus(item.trang_thai))
             ).length;
 
         document
             .getElementById("runningSchedules")
             .innerText = data.filter(
-                item => item.trang_thai === "dang_chay"
+                item => normStatus(item.trang_thai) === "DANG_THUC_HIEN"
             ).length;
 
         document
             .getElementById("pausedSchedules")
             .innerText = data.filter(
-                item => item.trang_thai === "tam_ngung"
+                item => ["BI_TU_CHOI", "KET_THUC_NGOAI_LE"].includes(normStatus(item.trang_thai))
             ).length;
 
         document
             .getElementById("completedSchedules")
             .innerText = data.filter(
-                item => item.trang_thai === "hoan_thanh"
+                item => normStatus(item.trang_thai) === "HOAN_THANH"
             ).length;
 
         document
             .getElementById("cancelSchedules")
             .innerText = data.filter(
-                item => item.trang_thai === "da_huy"
+                item => normStatus(item.trang_thai) === "DA_HUY"
             ).length;
 
         box.innerHTML = "";
@@ -386,9 +387,9 @@ async function loadSchedules() {
 
         data.forEach(item => {
             const id = Number(item.id);
+            const curStatus = normStatus(item.trang_thai);
 
-            const cancelled =
-                item.trang_thai === "da_huy";
+            const cancelled = curStatus === "DA_HUY";
 
             const disabled =
                 cancelled
@@ -412,29 +413,12 @@ async function loadSchedules() {
                             id="status-${id}"
                             class="p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500">
 
-                            <option
-                                value="sap_chay"
-                                ${item.trang_thai === "sap_chay" ? "selected" : ""}>
-                                Sắp chạy
-                            </option>
-
-                            <option
-                                value="dang_chay"
-                                ${item.trang_thai === "dang_chay" ? "selected" : ""}>
-                                Đang diễn ra
-                            </option>
-
-                            <option
-                                value="tam_ngung"
-                                ${item.trang_thai === "tam_ngung" ? "selected" : ""}>
-                                Tạm ngưng
-                            </option>
-
-                            <option
-                                value="hoan_thanh"
-                                ${item.trang_thai === "hoan_thanh" ? "selected" : ""}>
-                                Hoàn thành
-                            </option>
+                            <option value="CHO_XAC_NHAN" ${curStatus === "CHO_XAC_NHAN" ? "selected" : ""}>Chờ xác nhận</option>
+                            <option value="DA_XAC_NHAN" ${curStatus === "DA_XAC_NHAN" ? "selected" : ""}>Đã xác nhận</option>
+                            <option value="DANG_THUC_HIEN" ${curStatus === "DANG_THUC_HIEN" ? "selected" : ""}>Đang thực hiện</option>
+                            <option value="HOAN_THANH" ${curStatus === "HOAN_THANH" ? "selected" : ""}>Hoàn thành</option>
+                            <option value="BI_TU_CHOI" ${curStatus === "BI_TU_CHOI" ? "selected" : ""}>Bị từ chối</option>
+                            <option value="KET_THUC_NGOAI_LE" ${curStatus === "KET_THUC_NGOAI_LE" ? "selected" : ""}>Kết thúc ngoại lệ</option>
 
                         </select>
                     `;
@@ -774,47 +758,28 @@ async function updateSchedule(
 /* HỦY LỊCH */
 /* ================================================= */
 async function cancelSchedule(id) {
-    const confirmed = await UI.confirmDialog(
-        "Bạn chắc chắn muốn hủy lịch này? Lịch đã hủy sẽ không thể kích hoạt lại.",
-        { title: "Hủy lịch chạy", confirmLabel: "Hủy lịch" }
-    );
-
-    if (!confirmed) return;
-
-    try {
-        const res = await fetch(
-            `/api/admin/schedules/${id}`,
-            {
+    UI.confirmAction({
+        title: `Hủy lịch chạy #${id}`,
+        warning: "Lịch đã hủy sẽ không thể kích hoạt lại. Vui lòng nhập lý do hủy lịch.",
+        chips: ["Xe bảo dưỡng đột xuất", "Tài xế xin nghỉ ốm", "Thay đổi kế hoạch điều phối"],
+        requireReason: true,
+        reasonPlaceholder: "Nhập lý do hủy lịch chạy...",
+        confirmLabel: "Xác nhận hủy lịch",
+        danger: true,
+        onConfirm: async (reason) => {
+            const res = await fetch(`/api/admin/schedules/${id}`, {
                 method: "DELETE",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify({
-                    quan_ly_id: 1
-                })
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ ly_do_huy: reason }),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.success) {
+                throw new Error(json.message || "Không thể hủy lịch chạy.");
             }
-        );
-
-        const json = await res.json();
-
-        if (!res.ok || !json.success) {
-            throw new Error(
-                json.message ||
-                "Không thể hủy lịch chạy."
-            );
-        }
-
-        UI.notify(json.message || "Đã hủy lịch chạy.", "success");
-
-        await loadSchedules();
-
-    } catch (error) {
-        console.error(error);
-
-        UI.notify(error.message || "Không thể hủy lịch chạy.", "error");
-    }
+            UI.notify(json.message || "Đã hủy lịch chạy.", "success");
+            await loadSchedules();
+        },
+    });
 }
 
 /* ================================================= */

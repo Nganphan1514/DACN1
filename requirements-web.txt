@@ -7,11 +7,11 @@ psycopg2-binary>=2.9.9
 bcrypt==5.0.0
 python-dotenv>=1.0.1
 reportlab>=4.2.0
-numpy>=1.26.0
-opencv-python-headless>=4.10.0
+numpy>=1.26.0,<2
+opencv-python-headless>=4.10.0,<4.12
 dlib-bin>=19.24.0
 face_recognition_models==0.3.0
 joblib>=1.4.0
-mediapipe==0.10.14
+mediapipe==0.10.21
 requests>=2.32.0
-scikit-learn>=1.5.0
+scikit-learn==1.8.0

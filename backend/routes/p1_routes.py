@@ -24,9 +24,29 @@ def api_checklist_template():
     return jsonify({"success": True, "data": DEFAULT_CHECKLIST_ITEMS})
 
 
+def _driver_owns_schedule(lich_chay_id):
+    """Chong IDOR: neu nguoi goi la tai_xe thi bat buoc lich_chay phai thuoc ve tai_xe do."""
+    if g.current_user.get("vai_tro") != ROLE_TAI_XE:
+        return True
+    own_tx_id = g.current_user.get("tai_xe_id")
+    if not own_tx_id:
+        return False
+    try:
+        from database.mysql_service import db
+
+        row = db.fetch_one("SELECT tai_xe_id FROM lich_chay WHERE id = %s LIMIT 1", (int(lich_chay_id),))
+        if not row:
+            return False
+        return int(row.get("tai_xe_id") or 0) == int(own_tx_id)
+    except Exception:
+        return False
+
+
 @p1_bp.route("/api/driver/schedules/<int:lich_chay_id>/checklist", methods=["GET"])
 @require_auth
 def api_get_schedule_checklist(lich_chay_id):
+    if not _driver_owns_schedule(lich_chay_id):
+        return jsonify({"success": False, "message": "Không có quyền xem checklist lịch chạy này."}), 403
     rows = lay_checklist_theo_lich(lich_chay_id)
     return jsonify({"success": True, "data": rows})
 
@@ -35,6 +55,8 @@ def api_get_schedule_checklist(lich_chay_id):
 @require_auth
 def api_get_schedule_checklist_status(lich_chay_id):
     """FIX-03: Tra trang thai checklist gan nhat (CHUA_LAM | DAT | KHONG_DAT) cho Mobile App."""
+    if not _driver_owns_schedule(lich_chay_id):
+        return jsonify({"success": False, "message": "Không có quyền xem trạng thái checklist lịch chạy này."}), 403
     rows = lay_checklist_theo_lich(lich_chay_id)
     status = rows[0].get("ket_qua_tong") if rows else "CHUA_LAM"
     return jsonify({

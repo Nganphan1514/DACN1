@@ -1,15 +1,19 @@
 {
-  "dataset_mode": "legacy_2features",
+  "dataset_mode": "v2_5features",
   "features": [
     "EAR",
-    "MAR"
+    "MAR",
+    "Pitch",
+    "Yaw",
+    "PERCLOS"
   ],
-  "num_samples": 774,
+  "cv_strategy": "StratifiedKFold(5)_frame_level",
+  "num_samples": 758,
   "label_counts": {
-    "0": 351,
-    "1": 360,
-    "2": 63
+    "0": 350,
+    "1": 145,
+    "2": 263
   },
-  "test_accuracy": 85.16,
-  "cv_macro_f1": 80.77
+  "test_accuracy": 96.71,
+  "cv_macro_f1": 92.68
 }

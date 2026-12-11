@@ -69,7 +69,10 @@ def driver_notifications():
 @dashboard_bp.route("/driver/read-note/<int:note_id>", methods=["POST"])
 @require_role("tai_xe", "quan_ly")
 def read_note(note_id):
-    success = danh_dau_da_doc(note_id)
+    from flask import g
+
+    owner_driver_id = g.current_user.get("tai_xe_id") if g.current_user.get("vai_tro") == "tai_xe" else None
+    success = danh_dau_da_doc(note_id, tai_xe_id=owner_driver_id)
     return jsonify({"success": success})
 
 

@@ -87,11 +87,21 @@ function statusText(status) {
 }
 
 function reportTypeText(type) {
-    if (type === "HU_XE") return "Hư xe";
+    if (type === "HU_XE" || type === "SU_CO_XE") return "Hư xe / Sự cố xe";
     if (type === "HET_XANG") return "Hết xăng";
     if (type === "TAI_NAN") return "Tai nạn";
     if (type === "KHAC") return "Khác";
     return type || "Khác";
+}
+
+function safeImgUrl(url) {
+    if (!url) return "";
+    try {
+        const u = new URL(url, window.location.origin);
+        return (u.protocol === "http:" || u.protocol === "https:") ? UI.escHtml(u.href) : "";
+    } catch {
+        return "";
+    }
 }
 
 async function loadReports() {
@@ -117,9 +127,11 @@ async function loadReports() {
     }
 
     data.forEach(item => {
+        const id = Number(item.id);
+        const safeImg = safeImgUrl(item.hinh_anh);
         box.innerHTML += `
             <div class="report-card bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl hover:border-blue-500/40 transition"
-                 data-status="${item.trang_thai || ""}">
+                 data-status="${UI.escHtml(item.trang_thai || "")}">
                 <div class="flex justify-between items-start gap-4 mb-5">
                     <div class="flex items-center gap-4">
                         <div class="w-14 h-14 rounded-2xl bg-red-600 flex items-center justify-center text-2xl">
@@ -127,65 +139,65 @@ async function loadReports() {
                         </div>
 
                         <div>
-                            <h2 class="text-xl font-black">${item.tieu_de || "Không có tiêu đề"}</h2>
-                            <p class="text-slate-400 text-sm">${item.bien_so || "Chưa có xe"}</p>
+                            <h2 class="text-xl font-black">${UI.escHtml(item.tieu_de || "Không có tiêu đề")}</h2>
+                            <p class="text-slate-400 text-sm">${UI.escHtml(item.bien_so || "Chưa có xe")}</p>
                         </div>
                     </div>
 
                     <span class="px-3 py-1 rounded-full text-xs font-bold ${statusBadge(item.trang_thai)}">
-                        ${statusText(item.trang_thai)}
+                        ${UI.escHtml(statusText(item.trang_thai))}
                     </span>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
                     <div class="bg-slate-800/60 rounded-2xl p-4 border border-slate-700">
                         <p class="text-xs text-slate-400 uppercase font-bold">Loại sự cố</p>
-                        <p class="font-bold mt-1">${reportTypeText(item.loai_su_co)}</p>
+                        <p class="font-bold mt-1">${UI.escHtml(reportTypeText(item.loai_su_co))}</p>
                     </div>
 
                     <div class="bg-slate-800/60 rounded-2xl p-4 border border-slate-700">
                         <p class="text-xs text-slate-400 uppercase font-bold">Tài xế</p>
-                        <p class="font-bold mt-1">${item.ho_ten || "ID " + item.tai_xe_id}</p>
+                        <p class="font-bold mt-1">${UI.escHtml(item.ho_ten || ("ID " + item.tai_xe_id))}</p>
                     </div>
 
                     <div class="bg-slate-800/60 rounded-2xl p-4 border border-slate-700">
                         <p class="text-xs text-slate-400 uppercase font-bold">Tuyến</p>
-                        <p class="font-bold mt-1">${item.tuyen_duong || "Không có"}</p>
+                        <p class="font-bold mt-1">${UI.escHtml(item.tuyen_duong || "Không có")}</p>
                     </div>
 
                     <div class="bg-slate-800/60 rounded-2xl p-4 border border-slate-700">
                         <p class="text-xs text-slate-400 uppercase font-bold">Thời gian</p>
-                        <p class="font-bold mt-1">${item.created_at || "Không rõ"}</p>
+                        <p class="font-bold mt-1">${UI.escHtml(item.created_at || "Không rõ")}</p>
                     </div>
                 </div>
 
                 <div class="mb-4 bg-slate-950/40 rounded-2xl p-4 border border-slate-800">
                     <p class="text-xs text-slate-400 uppercase font-bold mb-1">Nội dung</p>
-                    <p class="text-slate-200 leading-relaxed">${item.noi_dung || "Không có nội dung"}</p>
+                    <p class="text-slate-200 leading-relaxed whitespace-pre-wrap">${UI.escHtml(item.noi_dung || "Không có nội dung")}</p>
                 </div>
 
-                ${item.hinh_anh ? `
+                ${safeImg ? `
                     <div class="mb-4">
-                        <img src="${item.hinh_anh}" class="rounded-2xl border border-slate-800 max-h-56 object-cover w-full">
+                        <img src="${safeImg}" class="rounded-2xl border border-slate-800 max-h-56 object-cover w-full">
                     </div>
                 ` : ""}
 
                 {% if can_resolve_reports %}
                 <div class="mb-4">
                     <label class="text-xs text-slate-400 uppercase font-bold">Phản hồi quản lý</label>
-                    <textarea id="reply-${item.id}"
+                    <textarea id="reply-${id}"
                         class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"
                         rows="3"
-                        placeholder="Nhập phản hồi cho tài xế">${item.phan_hoi_quan_ly || ""}</textarea>
+                        placeholder="Nhập phản hồi cho tài xế">${UI.escHtml(item.phan_hoi_quan_ly || "")}</textarea>
                 </div>
 
                 <div class="flex gap-3">
-                    <button id="processing-${item.id}" onclick="updateReport(${item.id}, 'DANG_XU_LY')"
+                    <button id="processing-${id}" onclick="updateReport(${id}, 'DANG_XU_LY')"
                         class="flex-1 bg-blue-600 hover:bg-blue-700 p-3 rounded-xl font-bold">
                         Đang xử lý
                     </button>
 
-                    <button id="done-${item.id}" onclick="updateReport(${item.id}, 'DA_XU_LY')"
+                    <button id="done-${id}" onclick="updateReport(${id}, 'DA_XU_LY')"
                         class="flex-1 bg-green-600 hover:bg-green-700 p-3 rounded-xl font-bold">
                         Đã xử lý
                     </button>

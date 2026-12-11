@@ -75,6 +75,11 @@ class DrowsinessAnalyzer:
         self.eye_closed = False
         self.eye_window.clear()
         self.prob_window.clear()
+        self.blink_timestamps.clear()
+        self.yawn_timestamps.clear()
+        self.blink_count = 0
+        self.drowsy_count = 0
+        self.last_drowsy_count_time = 0.0
         self.fatigue_score = 0.0
 
     def _prune_old_timestamps(self, now):
@@ -251,16 +256,19 @@ class DrowsinessAnalyzer:
             delta += 1.8
         if blink_rate_per_min >= 26:
             delta += 1.0
-        if is_dangerous_hour:
-            delta += 0.3
-        if is_long_drive:
-            delta += 0.4
 
         if delta > 0:
+            # Gio nguy hiem / lai xe keo dai chi lam tang toc do tich luy khi co dau hieu met moi/buon ngu,
+            # khong tu dong day fatigue_score len 100% khi tai xe hoan toan tinh tao.
+            if is_dangerous_hour:
+                delta += 0.3
+            if is_long_drive:
+                delta += 0.4
             self.fatigue_score = min(100.0, self.fatigue_score + delta)
         else:
-            # Hoi phuc tu tu khi tai xe tinh tao tro lai (tranh nhay ve 0 ngay lap tuc)
-            self.fatigue_score = max(0.0, self.fatigue_score - 1.2)
+            # Hoi phuc tu tu khi tai xe tinh tao tro lai (cham hon mot chut vao gio nguy hiem / lai lau)
+            decay = 0.8 if (is_dangerous_hour or is_long_drive) else 1.2
+            self.fatigue_score = max(0.0, self.fatigue_score - decay)
 
         if is_real_drowsy and self.fatigue_score < 70.0:
             self.fatigue_score = 70.0

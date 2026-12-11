@@ -178,7 +178,7 @@ function renderHistory(rows) {
 
         box.innerHTML += `
             <div class="history-card rounded-3xl p-5 border ${style.card} shadow-lg"
-                 data-status="${item.trang_thai || ""}">
+                 data-status="${UI.escHtml(item.trang_thai || "")}">
                 <div class="flex justify-between items-start gap-3 mb-4">
                     <div class="flex items-center gap-3">
                         <div class="w-12 h-12 rounded-2xl bg-slate-950/40 border border-slate-700 flex items-center justify-center">
@@ -186,13 +186,13 @@ function renderHistory(rows) {
                         </div>
 
                         <div>
-                            <h2 class="font-black text-lg">${item.bien_so || "Chưa có xe"}</h2>
-                            <p class="text-sm text-slate-400">${item.tuyen_duong || "Chưa có tuyến"}</p>
+                            <h2 class="font-black text-lg">${UI.escHtml(item.bien_so || "Chưa có xe")}</h2>
+                            <p class="text-sm text-slate-400">${UI.escHtml(item.tuyen_duong || "Chưa có tuyến")}</p>
                         </div>
                     </div>
 
                     <span class="px-3 py-1 rounded-full text-xs font-bold ${style.badge}">
-                        ${style.text}
+                        ${UI.escHtml(style.text)}
                     </span>
                 </div>
 

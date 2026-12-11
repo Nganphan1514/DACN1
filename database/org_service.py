@@ -7,7 +7,9 @@ import json
 
 from core.ops_rules import (
     ROLE_ADMIN_HE_THONG,
+    ROLE_QUAN_LY,
     ROLE_QUAN_TRI_CONG_TY,
+    co_quyen_trong_pham_vi,
     la_vai_tro_hop_le,
     xac_dinh_cap_pham_vi,
 )
@@ -36,7 +38,7 @@ def build_scope_filter_sql(scope, doi_xe_col="doi_xe_id", chi_nhanh_col=None, co
     if level == "COMPANY":
         cty_id = scope.get("cong_ty_id")
         if cty_id is None:
-            return "1=1", []
+            return "1=0", []
         if cong_ty_col:
             return f"{cong_ty_col} = %s", [int(cty_id)]
         return (
@@ -74,8 +76,10 @@ def build_scope_filter_sql(scope, doi_xe_col="doi_xe_id", chi_nhanh_col=None, co
                 ")",
                 [int(cty_id)],
             )
+        return "1=0", []
 
-    return "1=1", []
+    # Fail-closed cho role SELF (tai_xe) hoac role khong xac dinh khi dung bo loc quan tri
+    return "1=0", []
 
 
 def lay_pham_vi_tai_khoan(tai_khoan_id):
@@ -248,10 +252,12 @@ def tao_chi_nhanh(cong_ty_id, ma_chi_nhanh, ten, dia_chi=None, so_dien_thoai=Non
         return None
 
 
-def cap_nhat_chi_nhanh(chi_nhanh_id, ten=None, dia_chi=None, so_dien_thoai=None, trang_thai=None, actor_id=None, actor_role=None):
+def cap_nhat_chi_nhanh(chi_nhanh_id, ten=None, dia_chi=None, so_dien_thoai=None, trang_thai=None, actor_id=None, actor_role=None, actor_scope=None):
     try:
         cu = db.fetch_one("SELECT * FROM chi_nhanh WHERE id = %s LIMIT 1", (chi_nhanh_id,))
         if not cu:
+            return False
+        if isinstance(actor_scope, dict) and not co_quyen_trong_pham_vi(actor_scope, {"cong_ty_id": cu.get("cong_ty_id"), "chi_nhanh_id": cu.get("id")}):
             return False
 
         ten_moi = (ten or cu["ten"]).strip()
@@ -354,10 +360,23 @@ def tao_doi_xe(chi_nhanh_id, ma_doi_xe, ten, mo_ta=None, actor_id=None, actor_ro
         return None
 
 
-def cap_nhat_doi_xe(doi_xe_id, ten=None, mo_ta=None, trang_thai=None, actor_id=None, actor_role=None):
+def cap_nhat_doi_xe(doi_xe_id, ten=None, mo_ta=None, trang_thai=None, actor_id=None, actor_role=None, actor_scope=None):
     try:
-        cu = db.fetch_one("SELECT * FROM doi_xe WHERE id = %s LIMIT 1", (doi_xe_id,))
+        cu = db.fetch_one(
+            """
+            SELECT dx.*, cn.cong_ty_id
+            FROM doi_xe dx
+            JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
+            WHERE dx.id = %s LIMIT 1
+            """,
+            (doi_xe_id,),
+        )
         if not cu:
+            return False
+        if isinstance(actor_scope, dict) and not co_quyen_trong_pham_vi(
+            actor_scope,
+            {"cong_ty_id": cu.get("cong_ty_id"), "chi_nhanh_id": cu.get("chi_nhanh_id"), "doi_xe_id": cu.get("id")},
+        ):
             return False
 
         ten_moi = (ten or cu["ten"]).strip()
@@ -384,7 +403,7 @@ def cap_nhat_doi_xe(doi_xe_id, ten=None, mo_ta=None, trang_thai=None, actor_id=N
         return False
 
 
-def chuyen_doi_xe_thuc_the(entity_type, entity_id, doi_xe_moi_id, ly_do, actor_id, actor_role):
+def chuyen_doi_xe_thuc_the(entity_type, entity_id, doi_xe_moi_id, ly_do, actor_id, actor_role, actor_scope=None):
     """
     ORG-02: Chuyen tai xe hoac phuong tien sang doi xe moi trong 1 transaction,
     bat buoc nhap ly do va luu lich_su_chuyen_doi_xe + audit log.
@@ -397,19 +416,46 @@ def chuyen_doi_xe_thuc_the(entity_type, entity_id, doi_xe_moi_id, ly_do, actor_i
     table = "tai_xe" if etype == "TAI_XE" else "xe"
     try:
         with db.transaction() as cur:
-            cur.execute(f"SELECT id, doi_xe_id FROM {table} WHERE id = %s FOR UPDATE", (int(entity_id),))
+            cur.execute(
+                f"""
+                SELECT t.id, t.doi_xe_id, dx.chi_nhanh_id, cn.cong_ty_id
+                FROM {table} t
+                LEFT JOIN doi_xe dx ON t.doi_xe_id = dx.id
+                LEFT JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
+                WHERE t.id = %s
+                FOR UPDATE OF t
+                """,
+                (int(entity_id),),
+            )
             row = cur.fetchone()
             if not row:
                 return False, "Không tìm thấy đối tượng cần điều chuyển."
+
+            if isinstance(actor_scope, dict) and not co_quyen_trong_pham_vi(actor_scope, row):
+                return False, "Đối tượng cần điều chuyển nằm ngoài phạm vi quản lý."
 
             doi_xe_cu_id = row.get("doi_xe_id")
             if doi_xe_cu_id is not None and int(doi_xe_cu_id) == int(doi_xe_moi_id):
                 return False, "Đối tượng đã thuộc đội xe này."
 
-            cur.execute("SELECT id, chi_nhanh_id FROM doi_xe WHERE id = %s LIMIT 1", (int(doi_xe_moi_id),))
+            cur.execute(
+                """
+                SELECT dx.id, dx.chi_nhanh_id, cn.cong_ty_id
+                FROM doi_xe dx
+                JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
+                WHERE dx.id = %s LIMIT 1
+                """,
+                (int(doi_xe_moi_id),),
+            )
             dx_moi = cur.fetchone()
             if not dx_moi:
                 return False, "Đội xe đích không tồn tại."
+
+            if isinstance(actor_scope, dict) and not co_quyen_trong_pham_vi(
+                actor_scope,
+                {"cong_ty_id": dx_moi.get("cong_ty_id"), "chi_nhanh_id": dx_moi.get("chi_nhanh_id"), "doi_xe_id": dx_moi.get("id")},
+            ):
+                return False, "Đội xe đích nằm ngoài phạm vi quản lý."
 
             cur.execute(f"UPDATE {table} SET doi_xe_id = %s WHERE id = %s", (int(doi_xe_moi_id), int(entity_id)))
 
@@ -565,6 +611,7 @@ def cap_nhat_tai_khoan_va_quyen(
     ly_do=None,
     actor_id=None,
     actor_role=None,
+    actor_scope=None,
 ):
     try:
         cu = db.fetch_one(
@@ -574,9 +621,26 @@ def cap_nhat_tai_khoan_va_quyen(
         if not cu:
             return False, "Không tìm thấy tài khoản."
 
+        if isinstance(actor_scope, dict):
+            a_role = actor_scope.get("vai_tro") or actor_role
+            # Khong cho phep cap thap hon sua/khoa tai khoan admin_he_thong hoac quan_tri_cong_ty
+            if a_role != ROLE_ADMIN_HE_THONG and cu["vai_tro"] == ROLE_ADMIN_HE_THONG:
+                return False, "Không có quyền thao tác trên tài khoản Quản trị hệ thống."
+            if a_role == ROLE_QUAN_LY and cu["vai_tro"] in (ROLE_ADMIN_HE_THONG, ROLE_QUAN_TRI_CONG_TY):
+                return False, "Quản lý không có quyền thao tác trên tài khoản cấp quản trị."
+            if not co_quyen_trong_pham_vi(actor_scope, cu):
+                return False, "Tài khoản đích nằm ngoài phạm vi đơn vị bạn quản lý."
+
         role_moi = (vai_tro or cu["vai_tro"]).strip()
         if not la_vai_tro_hop_le(role_moi):
             return False, "Vai trò không hợp lệ."
+
+        if isinstance(actor_scope, dict):
+            a_role = actor_scope.get("vai_tro") or actor_role
+            if a_role != ROLE_ADMIN_HE_THONG and role_moi == ROLE_ADMIN_HE_THONG:
+                return False, "Không có quyền gán vai trò Quản trị hệ thống."
+            if a_role == ROLE_QUAN_LY and role_moi in (ROLE_ADMIN_HE_THONG, ROLE_QUAN_TRI_CONG_TY):
+                return False, "Quản lý không có quyền gán vai trò Quản trị công ty hoặc Quản trị hệ thống."
 
         tt_moi = (trang_thai or cu["trang_thai"]).strip()
         if tt_moi not in ("hoat_dong", "khoa"):
@@ -586,7 +650,17 @@ def cap_nhat_tai_khoan_va_quyen(
         cn_moi = chuyen_int_hoac_none(chi_nhanh_id) if chi_nhanh_id is not None else cu.get("chi_nhanh_id")
         dx_moi = chuyen_int_hoac_none(doi_xe_id) if doi_xe_id is not None else cu.get("doi_xe_id")
 
-        bump_tv = (tt_moi == "khoa") or (role_moi != cu["vai_tro"])
+        if isinstance(actor_scope, dict) and (actor_scope.get("vai_tro") or actor_role) != ROLE_ADMIN_HE_THONG:
+            a_cty = actor_scope.get("cong_ty_id")
+            if a_cty is not None and cty_moi is not None and int(cty_moi) != int(a_cty):
+                return False, "Không có quyền chuyển tài khoản sang công ty khác."
+
+        scope_changed = (
+            cty_moi != cu.get("cong_ty_id")
+            or cn_moi != cu.get("chi_nhanh_id")
+            or dx_moi != cu.get("doi_xe_id")
+        )
+        bump_tv = (tt_moi == "khoa") or (role_moi != cu["vai_tro"]) or scope_changed
         db.execute(
             """
             UPDATE tai_khoan

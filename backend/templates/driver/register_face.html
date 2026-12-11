@@ -150,12 +150,12 @@
 
                 UI.notify(result.message || (result.success ? "Đã đăng ký khuôn mặt." : "Không thể đăng ký khuôn mặt."), result.success ? "success" : "error");
                 if (result.success) {
-                    status.innerHTML = `<span class="material-icons-round text-emerald-400 text-lg">verified</span> <span class="text-emerald-400 font-bold">${result.message || "Xác thực đăng ký thành công!"}</span>`;
+                    status.innerHTML = `<span class="material-icons-round text-emerald-400 text-lg">verified</span> <span class="text-emerald-400 font-bold">${UI.escHtml(result.message || "Xác thực đăng ký thành công!")}</span>`;
                     setTimeout(() => {
                         window.location.href = "/driver/profile?tai_xe_id={{ tai_xe_id }}";
                     }, 1500);
                 } else {
-                    status.innerHTML = `<span class="material-icons-round text-rose-500 text-lg">cancel</span> <span class="text-rose-400 font-semibold">${result.message}</span>`;
+                    status.innerHTML = `<span class="material-icons-round text-rose-500 text-lg">cancel</span> <span class="text-rose-400 font-semibold">${UI.escHtml(result.message || "Đăng ký khuôn mặt thất bại.")}</span>`;
                 }
             } catch (err) {
                 status.innerHTML = `<span class="material-icons-round text-rose-500 text-lg">cloud_off</span> <span class="text-rose-400">Lỗi kết nối máy chủ</span>`;

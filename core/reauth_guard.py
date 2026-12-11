@@ -69,6 +69,8 @@ class ReauthGuard:
         Tra ve 'DRIVER_CHANGED_MID_TRIP' neu 3 lan lien tiep khong khop; nguoc lai tra None.
         """
         now = float(now)
+        if expected_driver_id is None:
+            return None
         if matched_driver_id is not None and int(matched_driver_id) == int(expected_driver_id):
             self.consecutive_mismatches = 0
             self.pending_reauth = False
@@ -78,6 +80,7 @@ class ReauthGuard:
 
         self.consecutive_mismatches += 1
         if self.consecutive_mismatches >= self.consecutive_mismatch_limit:
+            self.consecutive_mismatches = 0
             self.alert_triggered = True
             self.pending_reauth = False
             self.last_reauth_time = now

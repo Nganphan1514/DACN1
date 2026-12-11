@@ -286,8 +286,8 @@ function renderTopDrivers(rows) {
                             ${index + 1}
                         </div>
                         <div>
-                            <p class="font-bold">${item.ho_ten || "Chưa xác định"}</p>
-                            <p class="text-xs text-slate-500">ID: ${item.id || "N/A"}</p>
+                            <p class="font-bold">${UI.escHtml(item.ho_ten || "Chưa xác định")}</p>
+                            <p class="text-xs text-slate-500">ID: ${UI.escHtml(item.id || "N/A")}</p>
                         </div>
                     </div>
                 </td>
@@ -318,7 +318,7 @@ function renderReportTypes(rows) {
             <div class="bg-slate-800/60 border border-slate-700 rounded-2xl p-4">
                 <div class="flex justify-between items-center">
                     <div>
-                        <p class="font-bold">${reportTypeText(item.loai_su_co)}</p>
+                        <p class="font-bold">${UI.escHtml(reportTypeText(item.loai_su_co))}</p>
                         <p class="text-xs text-slate-400">Loại sự cố</p>
                     </div>
 

@@ -54,13 +54,30 @@ export default function SchedulesScreen() {
     try {
       const endpoint = isDriver ? `/api/driver/schedules/${driverId}` : "/api/admin/schedules";
       const res = await apiRequest(endpoint);
+      const list = res.data?.success && Array.isArray(res.data.data) ? res.data.data : [];
       if (res.data?.success && Array.isArray(res.data.data)) {
-        setItems(res.data.data);
+        setItems(list);
       }
       if (isDriver) {
         const tripRes = await apiRequest("/api/driver/trips");
         if (tripRes.data?.success && Array.isArray(tripRes.data.data)) {
           setActiveTrip(tripRes.data.data.find((t) => t.trang_thai === "DANG_CHAY") || null);
+        }
+        // Tai trang thai checklist da luu tu server cho cac lich sap chay / da xac nhan
+        const readyIds = list
+          .filter((it) => ["DA_XAC_NHAN", "SAP_CHAY", "CHO_XAC_NHAN"].includes(String(it.trang_thai || "").toUpperCase()))
+          .slice(0, 10)
+          .map((it) => it.id);
+        if (readyIds.length > 0) {
+          const chkResults = await Promise.all(
+            readyIds.map((id) => apiRequest(`/api/driver/schedules/${id}/checklist-status`))
+          );
+          const nextMap = {};
+          readyIds.forEach((id, idx) => {
+            const st = chkResults[idx]?.data?.data?.checklist_status;
+            if (st && st !== "CHUA_LAM") nextMap[id] = st;
+          });
+          setChecklistMap((prev) => ({ ...prev, ...nextMap }));
         }
       }
     } catch (e) {

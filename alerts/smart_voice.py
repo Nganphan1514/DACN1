@@ -213,16 +213,32 @@ def unknown_driver_warning():
 
 def drowsy_with_rest_warning(place_name=None):
     """
-    Cảnh báo buồn ngủ kèm gợi ý điểm dừng nghỉ.
-    Hàm này được main.py import trực tiếp.
+    Cảnh báo buồn ngủ kèm gợi ý điểm dừng nghỉ trong 1 câu duy nhất
+    để không bị warning_delay (3s) của voice_alert nuốt mất câu gợi ý trạm dừng nghỉ.
     """
+    global last_drowsy_warning, last_rest_warning
 
-    drowsy_warning()
+    current = time.time()
+    can_drowsy = (current - last_drowsy_warning) >= DROWSY_COOLDOWN
+    can_rest = (current - last_rest_warning) >= REST_COOLDOWN
 
-    if place_name:
+    if can_drowsy and can_rest:
+        if place_name:
+            safe_speak(
+                f"Cảnh báo nguy hiểm! Phát hiện buồn ngủ! "
+                f"Phía trước có {place_name}. Hãy tấp vào lề đường nghỉ ngơi ngay."
+            )
+        else:
+            safe_speak(
+                "Cảnh báo nguy hiểm! Phát hiện buồn ngủ! "
+                "Hãy tìm trạm dừng nghỉ gần nhất để nghỉ ngơi ngay."
+            )
+        last_drowsy_warning = current
+        last_rest_warning = current
+    elif can_drowsy:
+        drowsy_warning()
+    elif can_rest:
         nearby_rest_warning(place_name)
-    else:
-        nearby_rest_warning()
 
 
 

@@ -1,26 +1,33 @@
 import base64
 import json
+import os
 import numpy as np
 import cv2
 
-try:
-    import dlib
-    import face_recognition_models
-
-    _face_detector = dlib.get_frontal_face_detector()
-    _shape_predictor = dlib.shape_predictor(
-        face_recognition_models.pose_predictor_model_location()
-    )
-    _face_encoder = dlib.face_recognition_model_v1(
-        face_recognition_models.face_recognition_model_location()
-    )
-    EMBEDDING_AVAILABLE = True
-except Exception as _e:
+if os.getenv("DISABLE_DLIB", "false").strip().lower() in ("1", "true", "yes"):
     _face_detector = None
     _shape_predictor = None
     _face_encoder = None
     EMBEDDING_AVAILABLE = False
-    print("Face embedding engine chua san sang (se fallback LBPH):", _e)
+else:
+    try:
+        import dlib
+        import face_recognition_models
+
+        _face_detector = dlib.get_frontal_face_detector()
+        _shape_predictor = dlib.shape_predictor(
+            face_recognition_models.pose_predictor_model_location()
+        )
+        _face_encoder = dlib.face_recognition_model_v1(
+            face_recognition_models.face_recognition_model_location()
+        )
+        EMBEDDING_AVAILABLE = True
+    except Exception as _e:
+        _face_detector = None
+        _shape_predictor = None
+        _face_encoder = None
+        EMBEDDING_AVAILABLE = False
+        print("Face embedding engine chua san sang (se fallback LBPH):", _e)
 
 
 DEFAULT_DISTANCE_THRESHOLD = 0.48

@@ -118,19 +118,15 @@ def test_storage_service_private_bucket_signed_url(monkeypatch):
 
 
 def test_auth_guard_revokes_locked_account_and_invalidates_cache(monkeypatch):
+    import backend.middleware.auth_guard as auth_guard
+
     state = {"active": True, "calls": 0}
 
     def _fake_check(user_id):
         state["calls"] += 1
         return state["active"]
 
-    fake_mysql_mod = types.ModuleType("database.mysql_service")
-    fake_mysql_mod.kiem_tra_tai_khoan_hoat_dong = _fake_check
-
-    monkeypatch.setitem(sys.modules, "database.mysql_service", fake_mysql_mod)
-    sys.modules.pop("backend.middleware.auth_guard", None)
-
-    import backend.middleware.auth_guard as auth_guard
+    monkeypatch.setattr(auth_guard, "kiem_tra_tai_khoan_hoat_dong", _fake_check)
 
     auth_guard._ACCOUNT_STATUS_CACHE.clear()
     assert auth_guard._is_account_active(42) is True
@@ -145,6 +141,7 @@ def test_auth_guard_revokes_locked_account_and_invalidates_cache(monkeypatch):
     auth_guard.invalidate_account_cache(42)
     assert auth_guard._is_account_active(42) is False
     assert state["calls"] == 2
+    auth_guard._ACCOUNT_STATUS_CACHE.clear()
 
 
 def test_alert_state_machine_and_device_health_and_masking():

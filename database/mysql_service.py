@@ -915,14 +915,14 @@ def lay_detection_logs(limit=100):
 
     try:
 
-        query = f"""
+        query = """
         SELECT *
         FROM nhat_ky_phat_hien
         ORDER BY id DESC
-        LIMIT {limit}
+        LIMIT %s
         """
 
-        return db.fetch_all(query)
+        return db.fetch_all(query, (max(1, int(limit)),))
 
     except Exception as e:
 
@@ -979,7 +979,7 @@ def lay_anh_canh_bao(limit=50):
 
     try:
 
-        query = f"""
+        query = """
         SELECT
             a.*,
             t.ho_ten,
@@ -990,10 +990,10 @@ def lay_anh_canh_bao(limit=50):
         LEFT JOIN xe x
         ON a.xe_id=x.id
         ORDER BY a.id DESC
-        LIMIT {limit}
+        LIMIT %s
         """
 
-        return db.fetch_all(query)
+        return db.fetch_all(query, (max(1, int(limit)),))
 
     except Exception as e:
 
@@ -1037,7 +1037,7 @@ def lay_nguoi_la(limit=100):
 
     try:
 
-        query = f"""
+        query = """
         SELECT
             n.*,
             x.bien_so
@@ -1045,10 +1045,10 @@ def lay_nguoi_la(limit=100):
         LEFT JOIN xe x
         ON n.xe_id=x.id
         ORDER BY n.id DESC
-        LIMIT {limit}
+        LIMIT %s
         """
 
-        return db.fetch_all(query)
+        return db.fetch_all(query, (max(1, int(limit)),))
 
     except Exception as e:
 
@@ -1113,17 +1113,24 @@ def lay_ghi_chu(tai_xe_id):
         return []
 
 
-def danh_dau_da_doc(ghi_chu_id):
+def danh_dau_da_doc(ghi_chu_id, tai_xe_id=None):
 
     try:
 
-        query = """
-        UPDATE ghi_chu
-        SET da_doc=TRUE
-        WHERE id=%s
-        """
-
-        db.execute(query, (ghi_chu_id,))
+        if tai_xe_id is not None:
+            query = """
+            UPDATE ghi_chu
+            SET da_doc=TRUE
+            WHERE id=%s AND tai_xe_id=%s
+            """
+            db.execute(query, (ghi_chu_id, int(tai_xe_id)))
+        else:
+            query = """
+            UPDATE ghi_chu
+            SET da_doc=TRUE
+            WHERE id=%s
+            """
+            db.execute(query, (ghi_chu_id,))
 
         return True
 
@@ -2331,7 +2338,7 @@ def tao_lich_chay(
                 trang_thai
             )
             VALUES
-            (%s,%s,%s,%s,%s,'sap_chay')
+            (%s,%s,%s,%s,%s,'CHO_XAC_NHAN')
             """,
             (
                 tai_xe_id,
@@ -2410,14 +2417,25 @@ def cap_nhat_lich_chay(
     """
 
     try:
-        trang_thai = (trang_thai or "").strip()
+        trang_thai_raw = (trang_thai or "").strip()
         tuyen_duong = (tuyen_duong or "").strip()
 
+        legacy_to_v3 = {
+            "sap_chay": "CHO_XAC_NHAN",
+            "dang_chay": "DANG_THUC_HIEN",
+            "tam_ngung": "CHO_XAC_NHAN",
+            "hoan_thanh": "HOAN_THANH",
+            "da_huy": "DA_HUY",
+        }
+        trang_thai = legacy_to_v3.get(trang_thai_raw.lower(), trang_thai_raw.upper())
+
         trang_thai_duoc_cap_nhat = {
-            "sap_chay",
-            "dang_chay",
-            "tam_ngung",
-            "hoan_thanh",
+            "CHO_XAC_NHAN",
+            "DA_XAC_NHAN",
+            "BI_TU_CHOI",
+            "DANG_THUC_HIEN",
+            "HOAN_THANH",
+            "KET_THUC_NGOAI_LE",
         }
 
         if trang_thai not in trang_thai_duoc_cap_nhat:
@@ -2442,13 +2460,13 @@ def cap_nhat_lich_chay(
             print("Khong tim thay lich chay")
             return False
 
-        if lich_cu["trang_thai"] == "da_huy":
+        if str(lich_cu["trang_thai"] or "").upper() == "DA_HUY":
             print("Lich da huy, khong the cap nhat lai")
             return False
 
         # Nếu lịch chuẩn bị chạy hoặc đang chạy,
         # tài xế và xe bắt buộc phải còn hoạt động.
-        if trang_thai in {"sap_chay", "dang_chay"}:
+        if trang_thai in {"CHO_XAC_NHAN", "DA_XAC_NHAN", "DANG_THUC_HIEN"}:
             tai_xe = db.fetch_one(
                 """
                 SELECT id
@@ -2487,9 +2505,7 @@ def cap_nhat_lich_chay(
                 bo_qua_lich_id=lich_id,
             )
             if trung_lich:
-                print(
-                    f"Trung lich chay khi cap nhat ID {lich_id} voi lich ID {trung_lich.get('id')}"
-                )
+                print(f"Trung lich chay khi cap nhat ID {lich_id}")
                 return False
 
         db.execute(
@@ -2567,13 +2583,13 @@ def xoa_lich_chay(lich_id, quan_ly_id=1):
 
         # Tránh ghi thông báo và lịch sử lặp lại
         # nếu admin bấm hủy nhiều lần.
-        if lich["trang_thai"] == "da_huy":
+        if str(lich["trang_thai"] or "").upper() == "DA_HUY":
             return True
 
         db.execute(
             """
             UPDATE lich_chay
-            SET trang_thai='da_huy'
+            SET trang_thai='DA_HUY'
             WHERE id=%s
             """,
             (lich_id,)
@@ -2782,32 +2798,59 @@ def luu_expo_push_token(tai_khoan_id, vai_tro, expo_push_token, nen_tang="unknow
         return False
 
 
-def xoa_expo_push_token(expo_push_token):
+def xoa_expo_push_token(expo_push_token, tai_khoan_id=None):
     try:
         if not expo_push_token:
             return False
         _ensure_push_token_table()
-        db.execute(
-            "DELETE FROM thiet_bi_thong_bao WHERE expo_push_token=%s",
-            (expo_push_token,),
-        )
+        if tai_khoan_id is not None:
+            db.execute(
+                "DELETE FROM thiet_bi_thong_bao WHERE expo_push_token=%s AND tai_khoan_id=%s",
+                (expo_push_token, int(tai_khoan_id)),
+            )
+        else:
+            db.execute(
+                "DELETE FROM thiet_bi_thong_bao WHERE expo_push_token=%s",
+                (expo_push_token,),
+            )
         return True
     except Exception as e:
         print("Xoa expo push token error:", e)
         return False
 
 
-def lay_danh_sach_push_token(vai_tro="quan_ly"):
+def lay_danh_sach_push_token(vai_tro="quan_ly", vai_tro_list=None, doi_xe_id=None):
     try:
         _ensure_push_token_table()
-        rows = db.fetch_all(
+        roles = list(vai_tro_list) if vai_tro_list else [vai_tro]
+        placeholders = ", ".join(["%s"] * len(roles))
+        params = list(roles)
+
+        if doi_xe_id is not None:
+            sql = f"""
+            SELECT DISTINCT tb.expo_push_token
+            FROM thiet_bi_thong_bao tb
+            LEFT JOIN tai_khoan tk ON tb.tai_khoan_id = tk.id
+            LEFT JOIN doi_xe dx ON dx.id = %s
+            LEFT JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
+            WHERE tb.vai_tro IN ({placeholders})
+              AND (
+                tb.vai_tro = 'admin_he_thong'
+                OR tk.doi_xe_id = %s
+                OR (tk.doi_xe_id IS NULL AND tk.chi_nhanh_id = dx.chi_nhanh_id)
+                OR (tk.doi_xe_id IS NULL AND tk.chi_nhanh_id IS NULL AND tk.cong_ty_id = cn.cong_ty_id)
+                OR tk.id IS NULL
+              )
             """
-            SELECT expo_push_token
+            rows = db.fetch_all(sql, tuple([int(doi_xe_id)] + params + [int(doi_xe_id)]))
+        else:
+            sql = f"""
+            SELECT DISTINCT expo_push_token
             FROM thiet_bi_thong_bao
-            WHERE vai_tro=%s
-            """,
-            (vai_tro,),
-        )
+            WHERE vai_tro IN ({placeholders})
+            """
+            rows = db.fetch_all(sql, tuple(params))
+
         return [r["expo_push_token"] for r in rows if r.get("expo_push_token")]
     except Exception as e:
         print("Lay danh sach push token error:", e)
@@ -2890,6 +2933,26 @@ from core.ops_rules import (
 )
 
 
+_alert_table_ready = False
+_device_table_ready = False
+
+
+def _resolve_doi_xe_id(xe_id=None, tai_xe_id=None):
+    """Suy ra doi_xe_id tu xe hoac tai_xe de du lieu V3 khong bi NULL doi_xe_id."""
+    try:
+        if xe_id is not None:
+            row = db.fetch_one("SELECT doi_xe_id FROM xe WHERE id = %s LIMIT 1", (int(xe_id),))
+            if row and row.get("doi_xe_id") is not None:
+                return int(row["doi_xe_id"])
+        if tai_xe_id is not None:
+            row = db.fetch_one("SELECT doi_xe_id FROM tai_xe WHERE id = %s LIMIT 1", (int(tai_xe_id),))
+            if row and row.get("doi_xe_id") is not None:
+                return int(row["doi_xe_id"])
+    except Exception:
+        pass
+    return None
+
+
 def tao_su_kien_canh_bao(
     event_id,
     loai_canh_bao,
@@ -2904,21 +2967,50 @@ def tao_su_kien_canh_bao(
     device_id=None,
     occurred_at=None,
     payload_version="1.0",
+    doi_xe_id=None,
+    chuyen_thuc_te_id=None,
 ):
+    global _alert_table_ready
     try:
-        _ensure_alert_event_table()
-        db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS device_id VARCHAR(100) NULL")
-        db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS occurred_at TIMESTAMP WITH TIME ZONE NULL")
-        db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS payload_version VARCHAR(16) DEFAULT '1.0'")
+        if not _alert_table_ready:
+            _ensure_alert_event_table()
+            db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS device_id VARCHAR(100) NULL")
+            db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS occurred_at TIMESTAMP WITH TIME ZONE NULL")
+            db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS payload_version VARCHAR(16) DEFAULT '1.0'")
+            db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS doi_xe_id INT NULL")
+            db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS chuyen_thuc_te_id INT NULL")
+            _alert_table_ready = True
+
+        resolved_doi_xe_id = doi_xe_id if doi_xe_id is not None else _resolve_doi_xe_id(xe_id=xe_id, tai_xe_id=tai_xe_id)
+        resolved_trip_id = chuyen_thuc_te_id
+        if resolved_trip_id is None and (xe_id is not None or tai_xe_id is not None):
+            try:
+                trip_row = db.fetch_one(
+                    """
+                    SELECT id, doi_xe_id FROM chuyen_thuc_te
+                    WHERE trang_thai = 'DANG_CHAY'
+                      AND ((%s IS NOT NULL AND xe_id = %s) OR (%s IS NOT NULL AND tai_xe_id = %s))
+                    ORDER BY id DESC LIMIT 1
+                    """,
+                    (xe_id, xe_id, tai_xe_id, tai_xe_id),
+                )
+                if trip_row:
+                    resolved_trip_id = trip_row.get("id")
+                    if resolved_doi_xe_id is None and trip_row.get("doi_xe_id") is not None:
+                        resolved_doi_xe_id = int(trip_row["doi_xe_id"])
+            except Exception:
+                pass
+
         res = db.execute(
             """
             INSERT INTO su_kien_canh_bao
             (
                 event_id, payload_version, device_id, tai_xe_id, xe_id, phien_id,
+                doi_xe_id, chuyen_thuc_te_id,
                 nguon, loai_canh_bao, muc_do, noi_dung,
                 duong_dan_anh, risk_score, occurred_at, trang_thai
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'MOI')
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'MOI')
             ON CONFLICT (event_id) DO NOTHING
             RETURNING id
             """,
@@ -2929,6 +3021,8 @@ def tao_su_kien_canh_bao(
                 tai_xe_id,
                 xe_id,
                 phien_id,
+                resolved_doi_xe_id,
+                resolved_trip_id,
                 nguon,
                 loai_canh_bao,
                 muc_do,
@@ -3065,22 +3159,30 @@ def cap_nhat_heartbeat_thiet_bi(
     active_phien_id=None,
     outbox_pending=0,
     dead_letter_count=0,
+    doi_xe_id=None,
 ):
+    global _device_table_ready
     try:
-        _ensure_device_table()
+        if not _device_table_ready:
+            _ensure_device_table()
+            db.execute("ALTER TABLE thiet_bi_camera ADD COLUMN IF NOT EXISTS doi_xe_id INT NULL")
+            _device_table_ready = True
+
+        resolved_doi_xe_id = doi_xe_id if doi_xe_id is not None else _resolve_doi_xe_id(xe_id=xe_id, tai_xe_id=active_driver_id)
         db.execute(
             """
             INSERT INTO thiet_bi_camera
             (
-                device_id, xe_id, ten_thiet_bi, nguon_camera,
+                device_id, xe_id, doi_xe_id, ten_thiet_bi, nguon_camera,
                 fps, camera_ok, trang_thai_hoat_dong,
                 active_driver_id, active_phien_id,
                 outbox_pending, dead_letter_count, lan_cuoi_ket_noi
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
             ON CONFLICT (device_id)
             DO UPDATE SET
                 xe_id = EXCLUDED.xe_id,
+                doi_xe_id = COALESCE(EXCLUDED.doi_xe_id, thiet_bi_camera.doi_xe_id),
                 ten_thiet_bi = COALESCE(EXCLUDED.ten_thiet_bi, thiet_bi_camera.ten_thiet_bi),
                 nguon_camera = EXCLUDED.nguon_camera,
                 fps = EXCLUDED.fps,
@@ -3095,6 +3197,7 @@ def cap_nhat_heartbeat_thiet_bi(
             (
                 device_id,
                 xe_id,
+                resolved_doi_xe_id,
                 ten_thiet_bi or device_id,
                 str(nguon_camera),
                 float(fps or 0.0),
