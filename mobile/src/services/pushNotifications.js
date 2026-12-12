@@ -3,19 +3,23 @@ import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { apiRequest } from "../config/api";
 
-// Hien thong bao day + phat chuong ngay ca khi dang mo App
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
+// Hien thong bao day + phat chuong ngay ca khi dang mo App (chi native, bo qua tren Web)
+if (Platform.OS !== "web") {
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowAlert: true,
+        shouldPlaySound: true,
+        shouldSetBadge: true,
+      }),
+    });
+  } catch (_e) {}
+}
 
 export async function registerForPushNotificationsAsync() {
   try {
-    if (!Device.isDevice) {
-      // Simulator/Emulator khong tao duoc Expo Push Token that
+    if (Platform.OS === "web" || !Device.isDevice) {
+      // Web / Simulator / Emulator khong tao duoc Expo Push Token that
       return null;
     }
 

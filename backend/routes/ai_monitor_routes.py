@@ -248,6 +248,9 @@ def api_analyze_frame():
         "data": {
             "face_detected": True,
             "status": status,
+            "eye_state": result.get("eye_state", "OPEN"),
+            "eye_closed_duration": result.get("eye_closed_duration", 0.0),
+            "is_eyes_closed_only": result.get("is_eyes_closed_only", False),
             "fatigue_score": result["fatigue_score"],
             "risk_score": risk_score,
             "ear": round(float(ear), 3),

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { apiRequest, DEFAULT_API_URL, setUnauthorizedHandler, STORAGE_KEYS } from "../config/api";
+import { apiRequest, DEFAULT_API_URL, normalizeApiUrl, setUnauthorizedHandler, STORAGE_KEYS } from "../config/api";
 import {
   registerForPushNotificationsAsync,
   unregisterPushTokenAsync,
@@ -65,7 +65,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function updateApiUrl(newUrl) {
-    const cleaned = (newUrl || DEFAULT_API_URL).trim().replace(/\/+$/, "");
+    const cleaned = normalizeApiUrl(newUrl || DEFAULT_API_URL);
     await AsyncStorage.setItem(STORAGE_KEYS.API_URL, cleaned);
     setApiUrl(cleaned);
   }

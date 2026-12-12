@@ -193,8 +193,11 @@ class DrowsinessAnalyzer:
         avg_p_fatigue = sum(x[1] for x in self.prob_window) / n_probs
         avg_p_drowsy = sum(x[2] for x in self.prob_window) / n_probs
 
-        # 7. Xac dinh cac dieu kien nguy hiem & ly do cu the
+        # 7. Xac dinh cac dieu kien nguy hiem & phan biet RO:
+        #    OPEN / BLINK (<0.45s) / EYES_CLOSED (nham mat tam thoi) / SLEEPING (ngu gat that)
         reasons = []
+
+        min_sleep_eye_time = max(0.9, self.drowsy_confirm_time * 0.75)
 
         eye_closed_long_enough = (
             self.drowsy_start_time is not None
@@ -210,14 +213,43 @@ class DrowsinessAnalyzer:
             len(self.eye_window) >= self.min_perclos_frames
             and perclos >= self.perclos_threshold
             and self.drowsy_frames >= 10
+            and eye_closed_duration >= min_sleep_eye_time
         )
         ai_drowsy_confirmed = (
-            avg_p_drowsy >= 0.65 and self.drowsy_frames >= 10
+            avg_p_drowsy >= 0.65
+            and self.drowsy_frames >= 10
+            and eye_closed_duration >= min_sleep_eye_time
         )
+        eye_plus_head_nod = (
+            eye_closed_duration >= min_sleep_eye_time
+            and pitch >= 10.0
+        )
+
+        is_real_drowsy = (
+            eye_closed_long_enough
+            or head_down_long_enough
+            or perclos_danger
+            or ai_drowsy_confirmed
+            or eye_plus_head_nod
+        )
+
+        # Phan loai 4 trang thai mat: OPEN | BLINK | EYES_CLOSED | SLEEPING
+        if is_real_drowsy:
+            eye_state = "SLEEPING"
+        elif self.eye_closed and eye_closed_duration >= 0.45:
+            eye_state = "EYES_CLOSED"
+        elif self.eye_closed:
+            eye_state = "BLINK"
+        else:
+            eye_state = "OPEN"
+
+        is_eyes_closed_only = eye_state == "EYES_CLOSED"
 
         if eye_closed_long_enough:
             reasons.append("NHAM MAT LAU")
-        if head_down_long_enough:
+        elif is_eyes_closed_only:
+            reasons.append("NHAM MAT TAM THOI")
+        if head_down_long_enough or eye_plus_head_nod:
             reasons.append("GUC DAU")
         if perclos_danger:
             reasons.append("PERCLOS CAO")
@@ -232,22 +264,16 @@ class DrowsinessAnalyzer:
         if is_distracted:
             reasons.append("MAT TAP TRUNG")
 
-        is_real_drowsy = (
-            eye_closed_long_enough
-            or head_down_long_enough
-            or perclos_danger
-            or ai_drowsy_confirmed
-        )
-
         # 8. Cap nhat Fatigue Score 0..100 (co tich luy va hoi phuc dan)
         delta = 0.0
         if is_real_drowsy:
             delta += 12.0
-        elif eye_closed_duration >= 0.45:
-            delta += 3.0
+        elif is_eyes_closed_only:
+            # Chi nham mat tam thoi (chua phai ngu gat) -> tang rat nhe, khong nhay len BUON NGU
+            delta += 1.5
 
-        if avg_p_drowsy >= 0.50:
-            delta += avg_p_drowsy * 4.5
+        if avg_p_drowsy >= 0.50 and eye_closed_duration >= 0.45:
+            delta += avg_p_drowsy * 3.0
         if avg_p_fatigue >= 0.45:
             delta += avg_p_fatigue * 2.5
         if len(self.eye_window) >= self.min_perclos_frames and perclos > 0.30:
@@ -302,6 +328,9 @@ class DrowsinessAnalyzer:
         return {
             "status": status,
             "status_color": status_color,
+            "eye_state": eye_state,
+            "eye_closed_duration": round(eye_closed_duration, 2),
+            "is_eyes_closed_only": is_eyes_closed_only,
             "fatigue_score": round(self.fatigue_score, 1),
             "risk_score": risk_score,
             "is_real_drowsy": is_real_drowsy,

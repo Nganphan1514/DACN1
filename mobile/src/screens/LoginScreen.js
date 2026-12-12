@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
+import { normalizeApiUrl } from "../config/api";
 import { COLORS, RADIUS } from "../theme/tokens";
 import BottomSheet from "../components/BottomSheet";
 import ToastBanner from "../components/ToastBanner";
@@ -32,18 +33,28 @@ export default function LoginScreen() {
   }, [apiUrl]);
 
   async function handlePing() {
-    const cleaned = (serverUrl || "").trim().replace(/\/+$/, "");
+    const cleaned = normalizeApiUrl(serverUrl);
     if (!cleaned) return;
+    setServerUrl(cleaned);
     setPinging(true);
     setPingResult(null);
     const t0 = Date.now();
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
     try {
-      const resp = await fetch(`${cleaned}/login`, { method: "GET" });
+      const resp = await fetch(`${cleaned}/login`, {
+        method: "GET",
+        ...(controller ? { signal: controller.signal } : {}),
+      });
       const ms = Date.now() - t0;
       setPingResult({ ok: resp.ok || resp.status < 500, text: `Kết nối thành công (${ms} ms)` });
     } catch (e) {
-      setPingResult({ ok: false, text: "Không kết nối được tới máy chủ. Kiểm tra IP LAN & run_web.bat." });
+      setPingResult({
+        ok: false,
+        text: `Không kết nối được tới ${cleaned}. Kiểm tra cùng Wi-Fi & mở Firewall cổng 5000.`,
+      });
     } finally {
+      if (timer) clearTimeout(timer);
       setPinging(false);
     }
   }

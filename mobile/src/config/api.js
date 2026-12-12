@@ -1,8 +1,31 @@
+import { NativeModules, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-// Doi sang IP Wi-Fi may tinh chay Docker/Backend (vd: http://192.168.1.15:5000)
-// Hoac doi truc tiep ngay tren man hinh Dang nhap cua App
-export const DEFAULT_API_URL = "http://192.168.1.13:5000";
+// Tu dong phat hien IP LAN cua may tinh chay Metro/Expo Go (tranh loi khi doi Wi-Fi / doi IP)
+function detectDefaultApiUrl() {
+  if (Platform.OS === "web") {
+    return "http://localhost:5000";
+  }
+  try {
+    const scriptURL = NativeModules?.SourceCode?.scriptURL || "";
+    const match = String(scriptURL).match(/^https?:\/\/(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?/i);
+    if (match && match[1]) {
+      return `http://${match[1]}:5000`;
+    }
+  } catch (_e) {}
+  return "http://192.168.1.13:5000";
+}
+
+export const DEFAULT_API_URL = detectDefaultApiUrl();
+
+export function normalizeApiUrl(rawUrl) {
+  let cleaned = String(rawUrl || "").trim().replace(/\/+$/, "");
+  if (!cleaned) return DEFAULT_API_URL;
+  if (!/^https?:\/\//i.test(cleaned)) {
+    cleaned = `http://${cleaned}`;
+  }
+  return cleaned;
+}
 
 export const STORAGE_KEYS = {
   TOKEN: "dacn1_token",
@@ -12,7 +35,7 @@ export const STORAGE_KEYS = {
 
 export async function getApiBaseUrl() {
   const saved = await AsyncStorage.getItem(STORAGE_KEYS.API_URL);
-  return (saved || DEFAULT_API_URL).replace(/\/+$/, "");
+  return normalizeApiUrl(saved || DEFAULT_API_URL);
 }
 
 let _onUnauthorized = null;
@@ -34,21 +57,31 @@ export async function apiRequest(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timeoutMs = options.timeoutMs || 12000;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+
   let response;
   try {
     response = await fetch(`${baseUrl}${path}`, {
       ...options,
       headers,
+      ...(controller ? { signal: controller.signal } : {}),
     });
   } catch (err) {
+    const isTimeout = err?.name === "AbortError";
     return {
       ok: false,
       status: 0,
       data: {
         success: false,
-        message: "Không kết nối được máy chủ. Vui lòng kiểm tra Wi-Fi / địa chỉ server.",
+        message: isTimeout
+          ? `Kết nối máy chủ quá thời gian (${baseUrl}). Kiểm tra Wi-Fi & Firewall cổng 5000.`
+          : `Không kết nối được máy chủ (${baseUrl}). Kiểm tra Wi-Fi / Server URL / Firewall cổng 5000.`,
       },
     };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 
   const data = await response.json().catch(() => ({

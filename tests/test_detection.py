@@ -123,3 +123,44 @@ def test_predict_proba_dict_returns_valid_3_class_probabilities():
     out = predict_proba_dict(ear=0.30, mar=0.05)
     assert out["prediction"] in (0, 1, 2)
     assert abs(sum(out["probs"].values()) - 1.0) < 0.02
+
+
+def test_drowsiness_analyzer_distinguishes_eye_closing_from_sleeping():
+    analyzer = DrowsinessAnalyzer(
+        ear_threshold=0.20,
+        drowsy_threshold=25,
+        drowsy_confirm_time=1.2,
+    )
+
+    t = 6000.0
+    # Nham mat tam thoi ~0.65s (13 frame @ 20fps), du AI du doan p2 cao -> KHONG duoc bao BUON NGU
+    res_closed = None
+    for i in range(13):
+        res_closed = analyzer.update(
+            ear=0.13,
+            mar=0.10,
+            pitch=2.0,
+            probs={0: 0.05, 1: 0.10, 2: 0.85},
+            now=t + i * 0.05,
+        )
+
+    assert res_closed["eye_state"] == "EYES_CLOSED"
+    assert res_closed["is_eyes_closed_only"] is True
+    assert res_closed["is_real_drowsy"] is False
+    assert res_closed["status"] != "BUON NGU"
+    assert "NHAM MAT TAM THOI" in res_closed["reasons"]
+
+    # Tiep tuc nham mat keo dai >= 1.2s (tong > 25 frame) -> Xac nhan ngu gat (SLEEPING / BUON NGU)
+    res_sleep = None
+    for i in range(13, 30):
+        res_sleep = analyzer.update(
+            ear=0.13,
+            mar=0.10,
+            pitch=2.0,
+            probs={0: 0.05, 1: 0.10, 2: 0.85},
+            now=t + i * 0.05,
+        )
+
+    assert res_sleep["eye_state"] == "SLEEPING"
+    assert res_sleep["is_real_drowsy"] is True
+    assert res_sleep["status"] == "BUON NGU"

@@ -12,12 +12,16 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.dacn1.drivermonitor",
       "infoPlist": {
-        "NSCameraUsageDescription": "Ứng dụng cần quyền camera để đăng ký khuôn mặt tài xế."
+        "NSCameraUsageDescription": "Ứng dụng cần quyền camera để đăng ký khuôn mặt tài xế.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        }
       }
     },
     "android": {
       "package": "com.dacn1.drivermonitor",
       "versionCode": 1,
+      "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "backgroundColor": "#020617"
       },
