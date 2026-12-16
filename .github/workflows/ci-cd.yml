@@ -28,11 +28,12 @@ jobs:
 
       - name: Run pytest suite
         env:
+          PYTHONPATH: "."
           DISABLE_DLIB: "true"
           FLASK_SECRET_KEY: "ci-test-secret-key"
           JWT_SECRET_KEY: "ci-test-jwt-secret"
           INTERNAL_API_KEY: "ci-test-internal-key"
-        run: pytest -q --tb=short
+        run: python -m pytest -q --tb=short
 
   mobile-tests-and-build:
     name: Mobile Tests & Expo Web Export
