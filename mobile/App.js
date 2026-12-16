@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { Ionicons } from "@expo/vector-icons";
 import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AuthProvider, useAuth } from "./src/context/AuthContext";
 import { COLORS } from "./src/theme/tokens";
@@ -29,6 +30,7 @@ const TAB_ICONS = {
 
 function AppNavigator() {
   const { user, loading } = useAuth();
+  const insets = useSafeAreaInsets();
 
   if (loading) {
     return (
@@ -57,8 +59,8 @@ function AppNavigator() {
             backgroundColor: COLORS.surfaceElevated,
             borderTopColor: COLORS.borderElevated,
             borderTopWidth: 1,
-            height: 68,
-            paddingBottom: 10,
+            height: 58 + Math.max(insets.bottom, 10),
+            paddingBottom: Math.max(insets.bottom, 10),
             paddingTop: 8,
           },
           tabBarLabelStyle: {
@@ -91,14 +93,22 @@ function AppNavigator() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <StatusBar style="light" />
-      <AppNavigator />
-    </AuthProvider>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <StatusBar style="light" />
+        <SafeAreaView style={styles.safeRoot} edges={["top", "left", "right"]}>
+          <AppNavigator />
+        </SafeAreaView>
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }
 
 const styles = StyleSheet.create({
+  safeRoot: {
+    flex: 1,
+    backgroundColor: COLORS.bgCanvas,
+  },
   loader: {
     flex: 1,
     backgroundColor: COLORS.bgCanvas,

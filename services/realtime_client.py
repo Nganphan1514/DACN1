@@ -167,3 +167,27 @@ def push_device_heartbeat(
         return resp.status_code == 200
     except Exception:
         return False
+
+
+def fetch_driver_rest_stop_from_server(tai_xe_id, consume=True):
+    """
+    Lay thong tin tram xang / tram nghi gan nhat tu GPS that cua dien thoai tai xe qua Server.
+    Timeout ngan (2s), tra ve None neu mat mang -> khong bao gio chan canh bao offline tren xe.
+    """
+    if tai_xe_id is None:
+        return None
+    try:
+        url = f"{_base_url}/api/internal/driver-rest-stop/{int(tai_xe_id)}"
+        resp = requests.get(
+            url,
+            params={"consume": "1" if consume else "0"},
+            headers={"X-Internal-Key": INTERNAL_API_KEY},
+            timeout=2,
+        )
+        if resp.status_code == 200:
+            body = resp.json() or {}
+            if body.get("success"):
+                return body.get("data")
+    except Exception:
+        pass
+    return None

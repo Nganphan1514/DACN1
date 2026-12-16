@@ -58,23 +58,38 @@ def _get_known_embeddings():
 
 
 # LOAD LBPH FALLBACK (CHI DUNG KHI CHUA CO DU LIEU EMBEDDING 128D)
+_lbph_lock = threading.Lock()
 recognizer = None
 label_map = {}
 
-try:
-    if os.path.exists(MODEL_PATH):
-        recognizer = cv2.face.LBPHFaceRecognizer_create()
-        recognizer.read(MODEL_PATH)
 
-    if os.path.exists(LABEL_PATH):
-        with open(LABEL_PATH, "r", encoding="utf-8") as file:
-            for line in file:
-                if ":" in line:
-                    key, value = line.strip().split(":", 1)
-                    label_map[int(key)] = value
-except Exception as e:
-    print("LBPH fallback load warning:", e)
-    recognizer = None
+def reload_lbph_model():
+    global recognizer, label_map
+    new_recognizer = None
+    new_label_map = {}
+    try:
+        if os.path.exists(MODEL_PATH):
+            new_recognizer = cv2.face.LBPHFaceRecognizer_create()
+            new_recognizer.read(MODEL_PATH)
+
+        if os.path.exists(LABEL_PATH):
+            with open(LABEL_PATH, "r", encoding="utf-8") as file:
+                for line in file:
+                    if ":" in line:
+                        key, value = line.strip().split(":", 1)
+                        new_label_map[int(key)] = value
+    except Exception as e:
+        print("LBPH fallback load warning:", e)
+        new_recognizer = None
+
+    with _lbph_lock:
+        recognizer = new_recognizer
+        label_map = new_label_map
+
+    return len(new_label_map)
+
+
+reload_lbph_model()
 
 mp_face_detection = mp.solutions.face_detection
 face_detector = mp_face_detection.FaceDetection(min_detection_confidence=0.5)

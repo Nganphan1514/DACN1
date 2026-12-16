@@ -51,8 +51,10 @@ from config.vehicle_config import VEHICLE_ID, VEHICLE_NAME
 from services.location_service import (
     get_cached_rest_stop,
     prefetch_nearest_rest_stop_async,
+    set_cached_rest_stop,
 )
 from services.realtime_client import (
+    fetch_driver_rest_stop_from_server,
     push_device_heartbeat,
     push_realtime_alert,
     push_realtime_alert_status,
@@ -84,6 +86,7 @@ from alerts.smart_voice import (
     long_drive_warning,
     dangerous_time_warning,
     nearby_rest_warning,
+    safe_speak,
     session_close_warning,
     unknown_driver_warning,
     wrong_vehicle_driver_warning,
@@ -390,6 +393,26 @@ def lay_text_diem_dung():
         return None
 
 
+def _sync_rest_stop_from_server(tai_xe_id):
+    """
+    Luong nen dong bo tram xang / tram nghi gan nhat tu GPS that cua dien thoai tai xe qua Server.
+    Khong bao gio chan canh bao buon ngu offline tren xe.
+    """
+    try:
+        info = fetch_driver_rest_stop_from_server(tai_xe_id, consume=True)
+        if not info:
+            return
+        nearest = info.get("nearest_stop")
+        if nearest:
+            set_cached_rest_stop(nearest)
+        if info.get("should_announce") and info.get("voice_text"):
+            safe_speak(
+                f"Đã định vị vị trí GPS. Gần đây có {info['voice_text']}. Hãy dừng xe nghỉ ngơi."
+            )
+    except Exception:
+        pass
+
+
 
 # RESET BỘ ĐẾM BUỒN NGỦ
 
@@ -687,6 +710,7 @@ last_dangerous_time_warning_time = 0
 last_long_drive_warning_time = 0
 last_heartbeat_time = 0
 last_outbox_flush_time = 0
+last_rest_stop_sync_time = 0
 
 
 # PERCLOS
@@ -1223,6 +1247,10 @@ try:
         last_outbox_flush_time = current
         if offline_outbox.count_pending() > 0:
             enqueue_db_task(_flush_offline_outbox)
+
+        if tai_xe_hien_tai is not None and (now - last_rest_stop_sync_time >= 5.0):
+            last_rest_stop_sync_time = now
+            enqueue_db_task(_sync_rest_stop_from_server, tai_xe_hien_tai)
 
     # DISPLAY HUD
 

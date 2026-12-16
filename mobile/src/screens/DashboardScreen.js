@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Modal,
   RefreshControl,
@@ -7,16 +7,24 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  Vibration,
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
+import * as Speech from "expo-speech";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
 import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
 import BottomSheet from "../components/BottomSheet";
+import NearbyRestStopsCard from "../components/NearbyRestStopsCard";
 import SlideToConfirm from "../components/SlideToConfirm";
 import SkeletonCard from "../components/SkeletonCard";
 import ToastBanner from "../components/ToastBanner";
+import {
+  fetchDriverLocationAlertStatus,
+  syncDriverGpsToServer,
+} from "../services/locationService";
 import MonitorScreen from "./MonitorScreen";
 
 export default function DashboardScreen() {
@@ -38,6 +46,14 @@ export default function DashboardScreen() {
   const [sosSheet, setSosSheet] = useState(false);
   const [sosTitle, setSosTitle] = useState("");
   const [sosContent, setSosContent] = useState("");
+
+  // GPS that & tram xang / tram dung nghi gan nhat (cho Tai xe)
+  const [nearbyStops, setNearbyStops] = useState([]);
+  const [gpsReady, setGpsReady] = useState(false);
+  const [gpsSyncing, setGpsSyncing] = useState(false);
+  const [gpsError, setGpsError] = useState("");
+  const [drowsyAlertBanner, setDrowsyAlertBanner] = useState(null);
+  const lastHandledAlertRef = useRef(null);
 
   const isDriver = user?.vai_tro === "tai_xe";
   const isAdmin = !isDriver;
@@ -82,6 +98,72 @@ export default function DashboardScreen() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const handleSyncGps = useCallback(async ({ alertEventId = null, speakRestStop = false } = {}) => {
+    setGpsSyncing(true);
+    try {
+      const res = await syncDriverGpsToServer({ alertEventId });
+      if (res.ok && res.data) {
+        setGpsReady(true);
+        setGpsError("");
+        setNearbyStops(res.data.nearby_stops || []);
+        if (speakRestStop) {
+          const voiceText = res.data.voice_text;
+          Vibration.vibrate([0, 350, 150, 350]);
+          if (voiceText) {
+            setDrowsyAlertBanner(
+              `Xe vừa báo buồn ngủ! Đã gửi GPS thật về xe. Điểm nghỉ gần nhất: ${voiceText}.`
+            );
+            Speech.speak(
+              `Cảnh báo buồn ngủ từ xe. Gần đây có ${voiceText}. Hãy dừng xe nghỉ ngơi.`,
+              { language: "vi-VN", rate: 1.0 }
+            );
+          } else {
+            setDrowsyAlertBanner("Xe vừa báo buồn ngủ! Hãy tấp vào lề đường an toàn để nghỉ ngơi.");
+          }
+        }
+      } else {
+        setGpsError(res.error || "Không thể cập nhật GPS.");
+      }
+    } finally {
+      setGpsSyncing(false);
+    }
+  }, []);
+
+  // Luong GPS that + Lang nghe canh bao BUON_NGU tu Server (Xe -> Server -> Dien thoai -> Server -> Xe)
+  useEffect(() => {
+    if (!isDriver || !driverId) return undefined;
+
+    handleSyncGps();
+    const gpsTimer = setInterval(() => {
+      handleSyncGps();
+    }, 45000);
+
+    const alertPollTimer = setInterval(async () => {
+      const st = await fetchDriverLocationAlertStatus();
+      if (!st.ok || !st.data) return;
+      if (Array.isArray(st.data.nearby_stops) && st.data.nearby_stops.length > 0) {
+        setNearbyStops(st.data.nearby_stops);
+        setGpsReady(Boolean(st.data.has_real_gps));
+      }
+      if (
+        st.data.need_fresh_gps &&
+        st.data.alert_event_id &&
+        lastHandledAlertRef.current !== st.data.alert_event_id
+      ) {
+        lastHandledAlertRef.current = st.data.alert_event_id;
+        handleSyncGps({
+          alertEventId: st.data.alert_event_id,
+          speakRestStop: true,
+        });
+      }
+    }, 5000);
+
+    return () => {
+      clearInterval(gpsTimer);
+      clearInterval(alertPollTimer);
+    };
+  }, [isDriver, driverId, handleSyncGps]);
 
   async function handleCompleteTrip() {
     if (!activeTrip) return;
@@ -237,6 +319,16 @@ export default function DashboardScreen() {
               </View>
             )}
 
+            {/* TRAM XANG & TRAM DUNG NGHI GAN NHAT (GPS THAT) */}
+            <NearbyRestStopsCard
+              stops={nearbyStops}
+              gpsReady={gpsReady}
+              syncing={gpsSyncing}
+              gpsError={gpsError}
+              drowsyAlertBanner={drowsyAlertBanner}
+              onRefreshGps={() => handleSyncGps()}
+            />
+
             {/* CAMERA CABIN CARD + NUT AI CAM DU PHONG */}
             <View
               style={[
@@ -319,13 +411,13 @@ export default function DashboardScreen() {
 
       {/* FULL-SCREEN AI CAM DU PHONG */}
       <Modal visible={aiCamModal} animationType="slide" onRequestClose={() => setAiCamModal(false)}>
-        <View style={{ flex: 1, backgroundColor: COLORS.bgCanvas }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.bgCanvas }} edges={["top", "left", "right", "bottom"]}>
           <TouchableOpacity style={styles.closeCamBtn} onPress={() => setAiCamModal(false)}>
             <Ionicons name="arrow-back" size={20} color="#fff" />
             <Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>Quay lại Cabin</Text>
           </TouchableOpacity>
           <MonitorScreen />
-        </View>
+        </SafeAreaView>
       </Modal>
 
       {/* BOTTOM SHEET THONG BAO */}
@@ -392,7 +484,7 @@ function KpiCard({ label, value, color, icon }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bgCanvas },
   container: { flex: 1 },
-  content: { paddingHorizontal: 18, paddingTop: 52, paddingBottom: 36 },
+  content: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 36 },
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 18 },
   greeting: { color: COLORS.textPrimary, fontSize: 21, fontWeight: "800", letterSpacing: -0.3 },
   rolePill: {
@@ -495,7 +587,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingTop: 46,
+    paddingTop: 14,
     paddingBottom: 12,
     paddingHorizontal: 18,
     backgroundColor: COLORS.surfaceElevated,

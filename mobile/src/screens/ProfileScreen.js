@@ -158,7 +158,7 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bgCanvas },
-  content: { paddingHorizontal: 18, paddingTop: 52, paddingBottom: 40 },
+  content: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 40 },
   header: { color: COLORS.textPrimary, fontSize: 24, fontWeight: "800", marginBottom: 16 },
   heroCard: {
     flexDirection: "row",

@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   },
   gearBtn: {
     position: "absolute",
-    top: 48,
+    top: 16,
     right: 20,
     width: 44,
     height: 44,

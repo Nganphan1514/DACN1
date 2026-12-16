@@ -487,7 +487,7 @@ function StepItem({ num, label, done, failed }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bgCanvas, paddingHorizontal: 18, paddingTop: 52 },
+  container: { flex: 1, backgroundColor: COLORS.bgCanvas, paddingHorizontal: 18, paddingTop: 14 },
   header: { color: COLORS.textPrimary, fontSize: 24, fontWeight: "800", marginBottom: 12 },
   filterRow: { flexGrow: 0, marginBottom: 14 },
   pill: {

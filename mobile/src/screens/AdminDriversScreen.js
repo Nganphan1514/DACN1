@@ -15,6 +15,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
 import FaceRegisterScreen from "./FaceRegisterScreen";
+import FaceRecognizeScreen from "./FaceRecognizeScreen";
 
 /**
  * Phan tich ma QR tren Can cuoc cong dan (CCCD) gan chip Viet Nam:
@@ -55,9 +56,10 @@ export default function AdminDriversScreen() {
   const [drivers, setDrivers] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Che do hien thi: "list" | "create" | "scan_cccd" | "register_face"
+  // Che do hien thi: "list" | "create" | "scan_cccd" | "register_face" | "recognize_face"
   const [mode, setMode] = useState("list");
   const [selectedDriver, setSelectedDriver] = useState(null);
+  const [retraining, setRetraining] = useState(false);
 
   // Form tao tai khoan tai xe
   const [hoTen, setHoTen] = useState("");
@@ -187,6 +189,26 @@ export default function AdminDriversScreen() {
     }
   }
 
+  async function handleCleanAndRetrainAI() {
+    if (retraining) return;
+    setRetraining(true);
+    try {
+      const res = await apiRequest("/api/admin/faces/retrain", {
+        method: "POST",
+        timeoutMs: 60000,
+      });
+      if (res.data?.success) {
+        Alert.alert("Làm sạch & Train AI thành công", res.data.message || "Đã cập nhật mô hình AI.");
+      } else {
+        Alert.alert("Thất bại", res.data?.message || "Không thể làm sạch và train lại mô hình AI.");
+      }
+    } catch (_e) {
+      Alert.alert("Lỗi", "Không thể kết nối máy chủ để train lại AI.");
+    } finally {
+      setRetraining(false);
+    }
+  }
+
   // 1. MAN HINH DANG KY KHUON MAT CHO TAI XE DUOC CHON
   if (mode === "register_face" && selectedDriver) {
     return (
@@ -202,6 +224,18 @@ export default function AdminDriversScreen() {
             loadDrivers();
           }}
         />
+      </View>
+    );
+  }
+
+  // 1B. MAN HINH NHAN DIEN KHUON MAT TAI XE AI (GIONG TREN LAPTOP)
+  if (mode === "recognize_face") {
+    return (
+      <View style={{ flex: 1, backgroundColor: "#020617" }}>
+        <TouchableOpacity style={styles.backBar} onPress={() => setMode("list")}>
+          <Text style={styles.backText}>← Quay lại danh sách tài xế</Text>
+        </TouchableOpacity>
+        <FaceRecognizeScreen />
       </View>
     );
   }
@@ -336,6 +370,28 @@ export default function AdminDriversScreen() {
         )}
       </View>
 
+      {canRegisterFace && (
+        <View style={styles.aiToolsRow}>
+          <TouchableOpacity
+            style={styles.recognizeBtn}
+            onPress={() => setMode("recognize_face")}
+          >
+            <Text style={styles.aiToolBtnText}>🔍 Nhận diện khuôn mặt AI</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.retrainBtn, retraining && { opacity: 0.65 }]}
+            onPress={handleCleanAndRetrainAI}
+            disabled={retraining}
+          >
+            {retraining ? (
+              <ActivityIndicator size="small" color="#fff" />
+            ) : (
+              <Text style={styles.aiToolBtnText}>✨ Làm sạch & Train AI</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
+
       <FlatList
         data={drivers}
         keyExtractor={(item, idx) => String(item.id || idx)}
@@ -364,7 +420,7 @@ export default function AdminDriversScreen() {
                   setMode("register_face");
                 }}
               >
-                <Text style={styles.faceBtnText}>📷 Đăng ký / Đăng ký lại khuôn mặt 128D</Text>
+                <Text style={styles.faceBtnText}>📷 Đăng ký khuôn mặt + Xác thực CCCD</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -394,6 +450,30 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   addBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
+  aiToolsRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 14,
+  },
+  recognizeBtn: {
+    flex: 1.15,
+    backgroundColor: "#0e7490",
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  retrainBtn: {
+    flex: 1,
+    backgroundColor: "#1d4ed8",
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  aiToolBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
   scanBtn: {
     backgroundColor: "#0891b2",
     borderRadius: 14,

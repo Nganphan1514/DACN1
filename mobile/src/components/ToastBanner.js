@@ -37,7 +37,7 @@ export default function ToastBanner({ toast, onHide }) {
 const styles = StyleSheet.create({
   wrap: {
     position: "absolute",
-    top: 46,
+    top: 12,
     left: 16,
     right: 16,
     zIndex: 999,

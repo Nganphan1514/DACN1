@@ -29,6 +29,12 @@ from services.expo_push_service import (
     send_alert_push_to_managers_async,
     send_push_to_account_async,
 )
+from services.location_service import (
+    get_driver_location_alert_status,
+    get_vehicle_rest_stop_for_driver,
+    mark_driver_drowsy_alert,
+    update_driver_location,
+)
 
 realtime_bp = Blueprint("realtime_bp", __name__)
 
@@ -130,6 +136,15 @@ def api_internal_alert_event():
     if inserted_id is not None:
         broadcast_event(event)
         send_alert_push_to_managers_async(event)
+
+    # Khi xe bao BUON_NGU len Server -> danh dau de App dien thoai tai xe gui GPS that len ngay
+    # de Server tim tram xang / tram nghi gan nhat va bao lai cho xe doc len cho tai xe
+    if event_type == "BUON_NGU" and data.get("tai_xe_id"):
+        mark_driver_drowsy_alert(
+            tai_xe_id=data.get("tai_xe_id"),
+            event_id=event_id,
+            message=message,
+        )
 
     return jsonify({"success": True, "event_id": event_id, "duplicate": inserted_id is None})
 
@@ -371,3 +386,70 @@ def api_get_snapshot(filename):
         }), 404
 
     return send_from_directory(SNAPSHOTS_DIR, safe_name)
+
+
+# ==============================================================================
+# GPS THAT TU DIEN THOAI TAI XE <-> SERVER <-> XE (TRAM XANG & TRAM DUNG NGHI)
+# ==============================================================================
+
+@realtime_bp.route("/api/driver/location", methods=["POST"])
+@require_auth
+def api_driver_update_location():
+    """
+    App dien thoai tai xe gui toa do GPS that (lat, lng) len Server.
+    Server tim danh sach tram xang & tram nghi gan nhat, luu san cho xe doc len va tra ve App.
+    """
+    data = request.get_json(silent=True) or {}
+    tai_xe_id = g.current_user.get("tai_xe_id") or data.get("tai_xe_id") or g.current_user.get("id")
+    lat = data.get("lat")
+    lng = data.get("lng")
+
+    if tai_xe_id is None or lat is None or lng is None:
+        return jsonify({
+            "success": False,
+            "message": "Thiếu tọa độ GPS (lat, lng) hoặc mã tài xế.",
+        }), 400
+
+    try:
+        res = update_driver_location(
+            tai_xe_id=int(tai_xe_id),
+            lat=float(lat),
+            lng=float(lng),
+            accuracy=data.get("accuracy"),
+            alert_event_id=data.get("alert_event_id"),
+        )
+        return jsonify({"success": True, "data": res}), 200
+    except Exception as e:
+        return jsonify({"success": False, "message": f"Lỗi xử lý GPS: {e}"}), 500
+
+
+@realtime_bp.route("/api/driver/location-alert-status", methods=["GET"])
+@require_auth
+def api_driver_location_alert_status():
+    """
+    App dien thoai tai xe poll de kiem tra xem xe co vua bao BUON_NGU can gui GPS gap khong,
+    dong thoi nhan danh sach tram xang / tram nghi gan nhat.
+    """
+    tai_xe_id = g.current_user.get("tai_xe_id") or request.args.get("tai_xe_id") or g.current_user.get("id")
+    if tai_xe_id is None:
+        return jsonify({"success": False, "message": "Thiếu mã tài xế."}), 400
+
+    status = get_driver_location_alert_status(int(tai_xe_id))
+    return jsonify({"success": True, "data": status}), 200
+
+
+@realtime_bp.route("/api/internal/driver-rest-stop/<int:tai_xe_id>", methods=["GET"])
+def api_internal_driver_rest_stop(tai_xe_id):
+    """
+    Camera tren xe (main.py) goi luong nen (khong chan canh bao offline) de lay tram xang / tram nghi
+    gan nhat tinh tu GPS that cua dien thoai tai xe gui len Server.
+    """
+    import hmac
+
+    api_key = request.headers.get("X-Internal-Key", "")
+    if not hmac.compare_digest(str(api_key), str(INTERNAL_API_KEY)):
+        return jsonify({"success": False, "message": "Unauthorized internal key."}), 401
+
+    consume = request.args.get("consume", "1") != "0"
+    info = get_vehicle_rest_stop_for_driver(tai_xe_id, consume_announce=consume)
+    return jsonify({"success": True, "data": info}), 200

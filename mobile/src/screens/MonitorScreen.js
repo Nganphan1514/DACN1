@@ -10,6 +10,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Speech from "expo-speech";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
+import { openNavigationToStop, syncDriverGpsToServer } from "../services/locationService";
 
 const VOICE_COOLDOWN_MS = 6000;
 
@@ -28,8 +29,10 @@ export default function MonitorScreen() {
   const runningRef = useRef(false);
   const sessionIdRef = useRef(0);
   const lastVoiceRef = useRef(0);
+  const nearestStopRef = useRef(null);
 
   const [monitoring, setMonitoring] = useState(false);
+  const [nearestStop, setNearestStop] = useState(null);
   const [result, setResult] = useState({
     status: "SAN SANG",
     fatigue_score: 0,
@@ -44,7 +47,15 @@ export default function MonitorScreen() {
   const driverId = user?.tai_xe_id || user?.id;
 
   useEffect(() => {
+    let active = true;
+    syncDriverGpsToServer().then((res) => {
+      if (active && res.ok && res.data?.nearest_stop) {
+        nearestStopRef.current = res.data.nearest_stop;
+        setNearestStop(res.data.nearest_stop);
+      }
+    });
     return () => {
+      active = false;
       runningRef.current = false;
       sessionIdRef.current += 1;
       Speech.stop();
@@ -57,8 +68,12 @@ export default function MonitorScreen() {
 
     if (status === "BUON NGU") {
       Vibration.vibrate([0, 400, 200, 400]);
+      const stop = nearestStopRef.current;
+      const restMsg = stop
+        ? ` Gần đây có ${stop.name}, cách khoảng ${stop.distance_km} ki lô mét.`
+        : "";
       Speech.speak(
-        "Cảnh báo. Tài xế đang buồn ngủ. Hãy dừng xe nghỉ ngơi ngay.",
+        `Cảnh báo. Tài xế đang buồn ngủ. Hãy dừng xe nghỉ ngơi ngay.${restMsg}`,
         { language: "vi-VN", rate: 1.0 }
       );
       lastVoiceRef.current = now;
@@ -208,6 +223,17 @@ export default function MonitorScreen() {
         {errorMsg ? <Text style={styles.err}>{errorMsg}</Text> : null}
       </View>
 
+      {nearestStop ? (
+        <TouchableOpacity
+          style={styles.restShortcutBtn}
+          onPress={() => openNavigationToStop(nearestStop)}
+        >
+          <Text style={styles.restShortcutText} numberOfLines={1}>
+            ⛽ Chỉ đường gần nhất: {nearestStop.name} ({nearestStop.distance_km} km)
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+
       <TouchableOpacity
         style={[styles.startBtn, monitoring && styles.stopBtn]}
         onPress={toggleMonitoring}
@@ -282,4 +308,15 @@ const styles = StyleSheet.create({
     backgroundColor: "#dc2626",
   },
   btnText: { color: "#fff", fontWeight: "800", letterSpacing: 0.5 },
+  restShortcutBtn: {
+    backgroundColor: "#0f172a",
+    borderWidth: 1,
+    borderColor: "#f59e0b",
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 10,
+    alignItems: "center",
+  },
+  restShortcutText: { color: "#fde68a", fontSize: 12.5, fontWeight: "700" },
 });
