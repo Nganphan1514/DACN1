@@ -32,6 +32,8 @@ COPY model/scaler.pkl ./model/scaler.pkl
 COPY model/model_meta.json ./model/model_meta.json
 COPY services/ ./services/
 COPY face_auth/embedding_service.py ./face_auth/embedding_service.py
+COPY face_auth/recognize_driver.py ./face_auth/recognize_driver.py
+COPY face_auth/face_pipeline.py ./face_auth/face_pipeline.py
 
 # Tao cac thu muc du lieu mount volume
 RUN mkdir -p /app/snapshots /app/exports /app/logs
