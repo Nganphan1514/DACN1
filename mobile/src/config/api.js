@@ -1,9 +1,18 @@
 import { NativeModules, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-// Tu dong phat hien IP LAN cua may tinh chay Metro/Expo Go (tranh loi khi doi Wi-Fi / doi IP)
+const PRODUCTION_API_URL = "https://dacn1-backend.onrender.com";
+
+// Tu dong phat hien API URL:
+// - Tren Web Cloudflare (HTTPS): tu dong tro ve Render Backend HTTPS
+// - Tren Web local (localhost): tro ve http://localhost:5000
+// - Tren Expo Go (cung Wi-Fi): uu tien IP LAN cua Metro, fallback ve Render HTTPS
 function detectDefaultApiUrl() {
   if (Platform.OS === "web") {
+    const host = typeof window !== "undefined" ? window.location?.hostname : "";
+    if (host && host !== "localhost" && host !== "127.0.0.1") {
+      return PRODUCTION_API_URL;
+    }
     return "http://localhost:5000";
   }
   try {
@@ -13,7 +22,7 @@ function detectDefaultApiUrl() {
       return `http://${match[1]}:5000`;
     }
   } catch (_e) {}
-  return "http://192.168.1.13:5000";
+  return PRODUCTION_API_URL;
 }
 
 export const DEFAULT_API_URL = detectDefaultApiUrl();
