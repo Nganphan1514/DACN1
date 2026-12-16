@@ -43,6 +43,7 @@ from config.ai_config import (
 )
 from core.drowsiness_analyzer import DrowsinessAnalyzer
 from core.hud_renderer import render_hud
+from core.recognition_policy import evaluate_recognition_window
 from detection.mediapipe_detector import detect_face_features
 from detection.predictor import predict_proba_dict
 from detection.head_pose import get_head_pose
@@ -526,10 +527,8 @@ def khoa_nguoi_lai_khong_hop_le(frame=None, ghi_chu="Nguoi lai chua xac thuc hoa
 
     current_time = time.time()
 
-    # Chỉ cảnh báo/lưu người lạ 1 lần cho mỗi lần xe chạy lại, tránh spam voice và snapshot.
+    # P0-01: Chi chup anh nguoi la da xac dinh, khong phat lenh cam lai hay tu dong lap vi pham.
     if not auth_failed_logged:
-        unknown_driver_warning()
-
         if frame is not None and current_time - last_unknown_log > UNKNOWN_LOG_INTERVAL:
             duong_dan_anh = save_snapshot(frame)
 
@@ -932,6 +931,8 @@ try:
                 auth_scan_start_time = current_auth_time
                 auth_hits = {}
                 auth_driver_names = {}
+                auth_clear_unmatched_hits = 0
+                auth_directory_error = False
                 last_auth_check_time = 0
                 ten_tai_xe = "DANG NHAN DIEN TAI XE..."
                 print(f"Bat dau nhan dien tai xe trong {AUTH_SCAN_SECONDS} giay")
@@ -946,66 +947,63 @@ try:
                     last_auth_check_time = current_auth_time
 
                     # Nhận diện bằng frame sạch, không dùng frame đã vẽ landmark.
-                    tai_xe_id_nhan_dien, similarity = recognize_driver(frame_auth)
+                    try:
+                        tai_xe_id_nhan_dien, similarity = recognize_driver(frame_auth)
+                    except Exception as e:
+                        print("MAIN FACE RECOGNIZE ERROR:", e)
+                        tai_xe_id_nhan_dien, similarity = None, 0.0
+                        auth_directory_error = True
 
                     print("MAIN FACE RESULT:", tai_xe_id_nhan_dien, similarity)
 
                     if tai_xe_id_nhan_dien:
-
-                        thong_tin_tai_xe = lay_tai_xe_theo_id(tai_xe_id_nhan_dien)
+                        try:
+                            thong_tin_tai_xe = lay_tai_xe_theo_id(tai_xe_id_nhan_dien)
+                        except Exception as e:
+                            print("DB DRIVER LOOKUP ERROR:", e)
+                            thong_tin_tai_xe = None
+                            auth_directory_error = True
 
                         if thong_tin_tai_xe:
-
                             ten_nhan_dien = thong_tin_tai_xe["ho_ten"]
-
-                            # Đếm tất cả tài xế nhận diện được.
-                            # Hết thời gian scan mới kiểm tra người đó có thuộc xe mặc định hay không.
                             auth_hits[tai_xe_id_nhan_dien] = auth_hits.get(tai_xe_id_nhan_dien, 0) + 1
                             auth_driver_names[tai_xe_id_nhan_dien] = ten_nhan_dien
                             ten_tai_xe = f"DANG NHAN DIEN: {ten_nhan_dien}"
-
                         else:
-                            ten_tai_xe = "DANG NHAN DIEN / ID KHONG CO DB"
-
+                            auth_directory_error = True
+                            ten_tai_xe = "DANG NHAN DIEN / CHUA TAI DUOC DANH SACH"
                     else:
-                        ten_tai_xe = "DANG NHAN DIEN / CHUA XAC THUC"
+                        # Chi dem la khuon mat ngoai danh sach neu khung hinh co mat ro net va khong mo/toi
+                        if face_landmarks is not None and not auth_directory_error:
+                            gray_chk = cv2.cvtColor(frame_auth, cv2.COLOR_BGR2GRAY)
+                            bright_ok = float(gray_chk.mean()) >= 35.0
+                            sharp_ok = float(cv2.Laplacian(gray_chk, cv2.CV_64F).var()) >= 20.0
+                            if bright_ok and sharp_ok:
+                                auth_clear_unmatched_hits += 1
+                        ten_tai_xe = "DANG NHAN DIEN / QUAN SAT..."
 
-            # Hết thời gian scan thì chốt đúng 1 lần.
+            # Hết thời gian scan -> danh gia theo chinh sach P0-01
             if elapsed_auth >= AUTH_SCAN_SECONDS:
+                rec_eval = evaluate_recognition_window(
+                    auth_hits=auth_hits,
+                    auth_driver_names=auth_driver_names,
+                    min_hits=AUTH_MIN_HITS,
+                    clear_unmatched_hits=auth_clear_unmatched_hits,
+                    directory_error=auth_directory_error,
+                )
 
-                if auth_hits:
-                    best_driver_id = max(auth_hits, key=auth_hits.get)
-                    best_hits = auth_hits[best_driver_id]
-                    best_name = auth_driver_names.get(best_driver_id, "TAI XE")
-
-                    if best_hits >= AUTH_MIN_HITS:
-                        la_tai_xe_dung_xe = kiem_tra_tai_xe_duoc_phan_cong_xe(
-                            tai_xe_id=best_driver_id,
-                            xe_id=VEHICLE_ID,
-                        )
-
-                        if la_tai_xe_dung_xe:
-                            khoa_tai_xe_hop_le(best_driver_id, best_name)
-                        else:
-                            khoa_tai_xe_sai_xe(
-                                tai_xe_id=best_driver_id,
-                                ten_nhan_dien=best_name,
-                                frame=frame_auth,
-                            )
-                    else:
-                        khoa_nguoi_lai_khong_hop_le(
-                            frame=frame_auth,
-                            ghi_chu=(
-                                f"Nhan dien khong on dinh trong {AUTH_SCAN_SECONDS} giay. "
-                                f"Ung vien: {best_name}, so lan khop: {best_hits}"
-                            ),
-                        )
-
-                else:
+                if rec_eval["decision"] == "REGISTERED_DRIVER":
+                    # P0-01: Tai xe da dang ky luon la nguoi trong danh sach, khong chup anh nguoi la/sai xe
+                    khoa_tai_xe_hop_le(rec_eval["driver_id"], rec_eval["driver_name"])
+                elif rec_eval["decision"] == "CONFIRMED_STRANGER":
                     khoa_nguoi_lai_khong_hop_le(
                         frame=frame_auth,
-                        ghi_chu=f"Khong xac thuc duoc nguoi lai sau {AUTH_SCAN_SECONDS} giay",
+                        ghi_chu=rec_eval["reason"],
                     )
+                else:
+                    # Chua du du lieu (mo, thieu mat, chua on dinh, loi DB): tiep tuc quan sat, khong luu anh nguoi la
+                    auth_scan_start_time = None
+                    ten_tai_xe = "DANG QUAN SAT..."
 
             # Trong lúc chưa chốt kết quả nhận diện thì chưa chạy AI buồn ngủ.
             if not auth_done:

@@ -67,6 +67,13 @@ def api_schedule_options():
 def api_create_schedule():
     data = request.get_json(silent=True) or {}
 
+    raw_init_status = data.get("trang_thai")
+    if raw_init_status is not None and str(raw_init_status).strip().upper() not in ("", "CHO_XAC_NHAN"):
+        return jsonify({
+            "success": False,
+            "message": "Lịch chạy mới luôn khởi tạo ở trạng thái CHO_XAC_NHAN.",
+        }), 400
+
     lich_id, status_code, message = tao_lich_chay_v3(
         tai_xe_id=data.get("tai_xe_id"),
         xe_id=data.get("xe_id"),
@@ -74,7 +81,6 @@ def api_create_schedule():
         gio_bat_dau=data.get("gio_bat_dau"),
         gio_ket_thuc=data.get("gio_ket_thuc"),
         ghi_chu=data.get("ghi_chu"),
-        trang_thai_ban_dau=data.get("trang_thai", "CHO_XAC_NHAN"),
         actor_id=g.current_user["id"],
         actor_role=g.current_user["vai_tro"],
         scope=get_current_scope(),

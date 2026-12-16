@@ -11,6 +11,7 @@ from core.ops_rules import (
     LICH_CHAY_ACTIVE_FOR_OVERLAP,
     LICH_CHAY_TERMINAL_STATUSES,
     can_xac_nhan_lai_lich,
+    kiem_tra_chuyen_trang_thai_lich,
 )
 from database.mysql_service import (
     chuyen_int_hoac_none,
@@ -144,7 +145,6 @@ def tao_lich_chay_v3(
     gio_bat_dau,
     gio_ket_thuc=None,
     ghi_chu=None,
-    trang_thai_ban_dau="CHO_XAC_NHAN",
     actor_id=None,
     actor_role="quan_ly",
     scope=None,
@@ -271,6 +271,15 @@ def cap_nhat_lich_chay_v3(
             lich_cu = dict(lich_cu)
             if lich_cu["trang_thai"] in LICH_CHAY_TERMINAL_STATUSES:
                 return False, 400, "Lịch đã hủy hoặc đã kết thúc, không thể chỉnh sửa."
+            # P0-03: Khong cho doi tai xe / xe / khung gio khi lich dang thuc hien hoac co chuyen DANG_CHAY
+            if lich_cu["trang_thai"] == "DANG_THUC_HIEN":
+                return False, 409, "Lịch chạy đang thực hiện, không thể thay đổi tài xế, xe hoặc khung giờ."
+            cur.execute(
+                "SELECT id FROM chuyen_thuc_te WHERE lich_chay_id = %s AND trang_thai = 'DANG_CHAY' LIMIT 1",
+                (int(lich_id),),
+            )
+            if cur.fetchone():
+                return False, 409, "Chuyến thực tế của lịch này đang chạy, không thể thay đổi phân công."
 
             new_tx = int(tai_xe_id) if tai_xe_id is not None else lich_cu["tai_xe_id"]
             new_xe = int(xe_id) if xe_id is not None else lich_cu["xe_id"]
@@ -290,8 +299,16 @@ def cap_nhat_lich_chay_v3(
             if conflict:
                 return False, 409, f"Trùng khung giờ với lịch chạy #{conflict['id']}."
 
+            # P1-03: Kiem tra buoc chuyen trang thai hop le theo vai tro & trang thai hien tai
+            if trang_thai is not None and str(trang_thai).strip():
+                ok_trans, err_trans = kiem_tra_chuyen_trang_thai_lich(
+                    lich_cu["trang_thai"], trang_thai, actor_role=actor_role
+                )
+                if not ok_trans:
+                    return False, 400, err_trans
+
             need_reconfirm = can_xac_nhan_lai_lich(lich_cu, new_tx, new_xe, dt_start, dt_end)
-            new_status = (trang_thai or lich_cu["trang_thai"]).strip()
+            new_status = (str(trang_thai).strip().upper() if trang_thai else lich_cu["trang_thai"]).strip()
             new_xac_nhan_at = lich_cu.get("xac_nhan_at")
 
             # Neu lich bi tu choi va dieu phoi gan lai tai xe/xe -> chuyen lai CHO_XAC_NHAN
@@ -658,6 +675,17 @@ def quan_ly_xu_ly_yeu_cau_doi_lich(yeu_cau_id, quyet_dinh, ly_do_tu_choi=None, a
                 lich = dict(lich)
                 if lich["trang_thai"] in LICH_CHAY_TERMINAL_STATUSES:
                     return False, 409, "Lịch chạy gốc đã kết thúc hoặc bị hủy."
+                # P0-04: Kiem tra lai trang thai, chuyen dang chay va nguoi duoc phan cong trong cung giao dich
+                if lich["trang_thai"] == "DANG_THUC_HIEN":
+                    return False, 409, "Lịch chạy đã bắt đầu thực hiện, không thể duyệt yêu cầu hủy/đổi lịch cũ."
+                cur.execute(
+                    "SELECT id FROM chuyen_thuc_te WHERE lich_chay_id = %s AND trang_thai = 'DANG_CHAY' LIMIT 1",
+                    (int(lich["id"]),),
+                )
+                if cur.fetchone():
+                    return False, 409, "Chuyến thực tế của lịch này đang chạy, yêu cầu cũ không còn hợp lệ để duyệt."
+                if int(lich.get("tai_xe_id") or 0) != int(yc.get("tai_xe_id") or 0):
+                    return False, 409, "Yêu cầu đã lỗi thời do lịch chạy đã được phân công cho tài xế khác."
 
                 de_xuat = yc.get("du_lieu_de_xuat") or {}
                 if isinstance(de_xuat, str):

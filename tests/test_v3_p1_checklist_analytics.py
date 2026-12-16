@@ -46,6 +46,19 @@ def test_p1_checklist_evaluation_rules():
     parsed_empty, _ = danh_gia_checklist([])
     assert parsed_empty is None
 
+    # P0-02: Chi gui 1 muc LOP_XE -> tu choi vi thieu 5 muc bat buoc
+    parsed_missing, errs_missing = danh_gia_checklist([{"ma_hang_muc": "LOP_XE", "ket_qua": "DAT"}])
+    assert parsed_missing is None
+    assert "5" in errs_missing[0]
+
+    # P0-02: Gui du 6 muc, PHANH KHONG_DAT nhung co tinh gui bat_buoc=False -> van phai KHONG_DAT
+    tampered = list(all_ok)
+    tampered[1] = {"ma_hang_muc": "PHANH", "ket_qua": "KHONG_DAT", "bat_buoc": False}
+    parsed_tampered, failed_tampered = danh_gia_checklist(tampered)
+    assert parsed_tampered is not None
+    assert parsed_tampered[0] == "KHONG_DAT"
+    assert len(failed_tampered) == 1 and "phanh" in failed_tampered[0].lower()
+
 
 def test_p1_checklist_and_analytics_api():
     from backend.app import app

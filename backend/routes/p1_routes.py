@@ -54,17 +54,17 @@ def api_get_schedule_checklist(lich_chay_id):
 @p1_bp.route("/api/driver/schedules/<int:lich_chay_id>/checklist-status", methods=["GET"])
 @require_auth
 def api_get_schedule_checklist_status(lich_chay_id):
-    """FIX-03: Tra trang thai checklist gan nhat (CHUA_LAM | DAT | KHONG_DAT) cho Mobile App."""
+    """P0-01b & P0-05: Tra trang thai checklist theo dung (tai_xe_id, xe_id) hien tai, khong chan khoi hanh."""
     if not _driver_owns_schedule(lich_chay_id):
         return jsonify({"success": False, "message": "Không có quyền xem trạng thái checklist lịch chạy này."}), 403
-    rows = lay_checklist_theo_lich(lich_chay_id)
+    rows = lay_checklist_theo_lich(lich_chay_id, current_assignment_only=True)
     status = rows[0].get("ket_qua_tong") if rows else "CHUA_LAM"
     return jsonify({
         "success": True,
         "data": {
             "lich_chay_id": lich_chay_id,
             "checklist_status": status,
-            "require_checklist": True,
+            "require_checklist": False,
             "latest": rows[0] if rows else None,
         },
     })

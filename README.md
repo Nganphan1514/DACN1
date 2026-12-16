@@ -1,6 +1,6 @@
 # DACN1 — Hệ thống Giám sát Tài xế & Cảnh báo Buồn ngủ bằng AI
 
-Hệ thống kết hợp **AI Computer Vision thời gian thực** (MediaPipe, SVM, dlib Face Embedding 128D) và **Web Dashboard quản lý đội xe** (Flask + MySQL + Server-Sent Events).
+Hệ thống kết hợp **AI Computer Vision thời gian thực** (MediaPipe, SVM, dlib Face Embedding 128D + LBPH) và **Web/Mobile Dashboard quản lý đội xe** (Flask + PostgreSQL/Supabase + Server-Sent Events + Expo React Native).
 
 ---
 
@@ -11,9 +11,9 @@ Hệ thống kết hợp **AI Computer Vision thời gian thực** (MediaPipe, S
   * **Cảnh báo giọng nói tiếng Việt** qua hàng đợi tuần tự (`pygame.mixer` + cache MP3 cục bộ + fallback offline `pyttsx3`).
   * **Gợi ý điểm dừng nghỉ gần nhất** bất đồng bộ (cache theo tọa độ, không làm giật camera).
 * **Xác thực khuôn mặt tài xế**:
-  * Nhận diện bằng **Face Embedding 128 chiều** lưu trong MySQL (tự động fallback sang LBPH nếu chưa có dữ liệu vector).
-  * Chặn người lạ / tài xế lái sai xe được phân công, chụp ảnh snapshot và đẩy cảnh báo realtime lên Web.
-  * Hỗ trợ **đăng ký khuôn mặt trực tiếp trên trình duyệt Web** (`/driver/register-face`).
+  * Nhận diện bằng **Face Embedding 128 chiều** lưu trong PostgreSQL/Supabase (tự động fallback sang LBPH nếu chưa có dữ liệu vector).
+  * Chỉ chụp ảnh khi xác định rõ khuôn mặt ngoài danh sách tài xế đã đăng ký; tài xế đã đăng ký luôn được nhận diện là người trong danh sách dù lái xe khác phân công.
+  * Hỗ trợ **đăng ký khuôn mặt 60 mẫu kèm xác thực chân dung CCCD, tự động làm sạch & train lại AI** trực tiếp trên App Admin và trình duyệt Web (`/driver/register-face`).
 * **Web Dashboard (Admin & Tài xế)**:
   * Đăng nhập bảo mật (`bcrypt` + JWT + Flask Session), phân quyền vai trò (`quan_ly` / `tai_xe`) và chống IDOR.
   * **Admin**: Dashboard realtime (SSE toast + ảnh vi phạm), quản lý tài xế, quản lý xe, điều phối lịch chạy, xử lý báo cáo sự cố, thống kê biểu đồ và **xuất báo cáo PDF tiếng Việt có dấu**.
@@ -37,10 +37,11 @@ DACN1/
 ├── alerts/                     # Voice queue/cache, smart voice cooldown, snapshot
 ├── services/                   # Location async cache, realtime alert client
 ├── database/
-│   ├── schema.sql              # Cấu trúc 13 bảng MySQL
-│   ├── seed_data.sql           # Dữ liệu mẫu
-│   └── mysql_service.py        # MySQL Connection Pool & truy vấn nghiệp vụ
-├── scripts/                    # Script test thủ công (camera, voice, db)
+│   ├── schema_postgres.sql     # Cấu trúc bảng nền PostgreSQL/Supabase
+│   ├── seed_data_postgres.sql  # Dữ liệu mẫu PostgreSQL/Supabase
+│   ├── migrations/             # Các migration V3 (v3_001 → v3_006)
+│   └── mysql_service.py        # PostgreSQL/Supabase Connection Pool (psycopg2) & truy vấn nghiệp vụ
+├── scripts/                    # Script migration V3 & test thủ công (camera, voice, db)
 └── tests/                      # Bộ kiểm thử tự động (pytest)
 ```
 
@@ -69,15 +70,25 @@ python -m venv venv
 Copy-Item .env.example .env
 ```
 
-### Bước 3: Khởi tạo cơ sở dữ liệu trên Supabase
-Mở **Supabase → SQL Editor** và chạy:
-1. Toàn bộ nội dung file `database/schema_postgres.sql` (tạo đủ 13 bảng PostgreSQL).
-2. Chọn **1 trong 2 cách** nạp dữ liệu:
-   * **Cách A (Nạp dữ liệu mẫu mới)**: Chạy tiếp `database/seed_data_postgres.sql` trong SQL Editor.
-   * **Cách B (Chuyển dữ liệu hiện có từ MySQL XAMPP lên Supabase)**: Bật MySQL trong XAMPP, điền `MYSQL_*` trong `.env` rồi chạy:
-     ```powershell
-     python scripts/migrate_mysql_to_supabase.py
-     ```
+### Bước 3: Khởi tạo cơ sở dữ liệu & chạy Migration V3 trên Supabase (PostgreSQL)
+1. Mở **Supabase → SQL Editor** và chạy theo đúng thứ tự:
+   * **Bước 3.1:** Chạy `database/schema_postgres.sql` (tạo bảng nền PostgreSQL).
+   * **Bước 3.2:** Chạy `database/seed_data_postgres.sql` (nạp dữ liệu mẫu; hoặc nếu chuyển từ MySQL cũ, chạy `python scripts/migrate_mysql_to_supabase.py`).
+2. Chạy đầy đủ các migration V3 theo đúng thứ tự (`v3_001` → `v3_006`):
+   ```powershell
+   .\venv\Scripts\python.exe scripts\run_v3_migrations.py
+   ```
+   *(Thứ tự áp dụng: `v3_001_org_rbac_core.sql` → `v3_002_schedule_and_requests.sql` → `v3_003_trips_and_camera_logs.sql` → `v3_004_violations_and_appeals.sql` → `v3_005_p1_checklist_and_analytics.sql` → `v3_006_hardening_and_fixes.sql`.)*
+
+### Kiểm thử tự động (Backend & Mobile)
+```powershell
+# Backend Python (pytest)
+.\venv\Scripts\python.exe -m pytest -q --tb=short
+
+# Mobile App (Node test runner)
+cd mobile
+npm test
+```
 
 ### Bước 4: Chạy Web Server (chọn 1 trong 2 cách)
 

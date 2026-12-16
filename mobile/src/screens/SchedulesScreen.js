@@ -17,6 +17,10 @@ import BottomSheet from "../components/BottomSheet";
 import SlideToConfirm from "../components/SlideToConfirm";
 import SkeletonCard from "../components/SkeletonCard";
 import ToastBanner from "../components/ToastBanner";
+import {
+  initChecklistItemsFromTemplate,
+  validateChecklistBeforeSubmit,
+} from "../utils/scheduleChecklistRules";
 
 const QUICK_REASONS = [
   "Kẹt lịch cá nhân đột xuất",
@@ -129,11 +133,8 @@ export default function SchedulesScreen() {
     setSelectedSchedule(schedule);
     setChecklistNote("");
     const tplRes = await apiRequest("/api/driver/checklist/template");
-    const list = (tplRes.data?.data || []).map((x) => ({
-      ma_hang_muc: x.ma_hang_muc,
-      ten_hang_muc: x.ten_hang_muc,
-      ket_qua: "DAT",
-    }));
+    // P1-01: De trong ban dau (ket_qua: null) de tai xe chu dong danh gia tung muc
+    const list = initChecklistItemsFromTemplate(tplRes.data?.data || []);
     setChecklistItems(list);
     setChecklistSheet(true);
   }
@@ -146,11 +147,12 @@ export default function SchedulesScreen() {
 
   async function submitChecklist() {
     if (!selectedSchedule) return;
-    const hasFailed = checklistItems.some((it) => it.ket_qua === "KHONG_DAT");
-    if (hasFailed && !checklistNote.trim()) {
-      setToast({ type: "warning", message: "Có mục KHÔNG ĐẠT — vui lòng nhập mô tả lỗi để báo Quản lý." });
+    const check = validateChecklistBeforeSubmit(checklistItems, checklistNote);
+    if (!check.ok) {
+      setToast({ type: "warning", message: check.message });
       return;
     }
+    const hasFailed = check.hasFailed;
     const res = await apiRequest(`/api/driver/schedules/${selectedSchedule.id}/checklist`, {
       method: "POST",
       body: JSON.stringify({
@@ -348,13 +350,8 @@ export default function SchedulesScreen() {
                     </TouchableOpacity>
 
                     <SlideToConfirm
-                      label={
-                        chkState === "KHONG_DAT"
-                          ? "Đã khóa khởi hành (Checklist không đạt)"
-                          : "Trượt sang phải để Bắt đầu chuyến"
-                      }
+                      label="Trượt sang phải để Bắt đầu chuyến"
                       color={COLORS.primary}
-                      disabled={chkState === "KHONG_DAT"}
                       onConfirm={() => handleStartTrip(item.id)}
                     />
                   </View>

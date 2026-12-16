@@ -3,6 +3,7 @@ DACN1 V3.0 - P1: Dich vu Checklist kiem tra xe truoc chuyen
 va Thong ke da cap + Canh bao uu tien cho Dashboard Quan tri.
 """
 
+from core.ops_rules import LICH_CHAY_CHECKLIST_ALLOWED
 from database.mysql_service import db, ghi_lich_su_thao_tac
 from database.org_service import build_scope_filter_sql
 
@@ -18,8 +19,11 @@ DEFAULT_CHECKLIST_ITEMS = [
 
 def danh_gia_checklist(items):
     """
-    Pure function: Danh gia danh sach hang muc checklist.
-    Neu co it nhat 1 hang muc bat_buoc=True ma ket_qua='KHONG_DAT' -> ('KHONG_DAT', failed_list).
+    Pure function (P0-02): Danh gia danh sach hang muc checklist theo cau hinh may chu.
+    - Bat buoc du toan bo ma hang muc bat_buoc=True trong DEFAULT_CHECKLIST_ITEMS.
+    - Khong cho phep du lieu dau vao ghi de bat_buoc doi voi hang muc chuan may chu.
+    - Tu choi phan tu sai kieu, ma trung hoac ket qua ngoai (DAT, KHONG_DAT).
+    - Van cho phep gui kem hang muc tuy chon hop le.
     """
     if not isinstance(items, list) or not items:
         return None, ["Danh sách hạng mục kiểm tra không được để trống."]
@@ -27,16 +31,30 @@ def danh_gia_checklist(items):
     normalized = []
     failed_required = []
     default_map = {x["ma_hang_muc"]: x for x in DEFAULT_CHECKLIST_ITEMS}
+    required_codes = {x["ma_hang_muc"] for x in DEFAULT_CHECKLIST_ITEMS if x.get("bat_buoc")}
+    seen_codes = set()
 
     for raw in items:
+        if not isinstance(raw, dict):
+            return None, ["Dữ liệu hạng mục checklist không hợp lệ (phải là đối tượng JSON)."]
+
         ma = str(raw.get("ma_hang_muc") or "").strip().upper()
         kq = str(raw.get("ket_qua") or "").strip().upper()
         if not ma or kq not in ("DAT", "KHONG_DAT"):
             return None, [f"Hạng mục '{ma}' có kết quả không hợp lệ (chỉ nhận DAT / KHONG_DAT)."]
-        meta = default_map.get(ma, {})
-        ten = str(raw.get("ten_hang_muc") or meta.get("ten_hang_muc") or ma).strip()
-        bat_buoc = bool(raw.get("bat_buoc") if "bat_buoc" in raw else meta.get("bat_buoc", True))
-        ghi_chu = (raw.get("ghi_chu") or "").strip() or None
+        if ma in seen_codes:
+            return None, [f"Hạng mục '{ma}' bị trùng lặp trong danh sách checklist."]
+        seen_codes.add(ma)
+
+        meta = default_map.get(ma)
+        if meta is not None:
+            ten = meta["ten_hang_muc"]
+            bat_buoc = bool(meta["bat_buoc"])
+        else:
+            ten = str(raw.get("ten_hang_muc") or ma).strip()
+            bat_buoc = bool(raw.get("bat_buoc", False))
+
+        ghi_chu = str(raw.get("ghi_chu") or "").strip() or None
         normalized.append({
             "ma_hang_muc": ma,
             "ten_hang_muc": ten,
@@ -46,6 +64,12 @@ def danh_gia_checklist(items):
         })
         if bat_buoc and kq == "KHONG_DAT":
             failed_required.append(ten)
+
+    missing_required = sorted(required_codes - seen_codes)
+    if missing_required:
+        return None, [
+            f"Thiếu {len(missing_required)} hạng mục bắt buộc: {', '.join(missing_required)}."
+        ]
 
     ket_qua_tong = "KHONG_DAT" if failed_required else "DAT"
     return (ket_qua_tong, normalized), failed_required
@@ -64,7 +88,7 @@ def tai_xe_gui_checklist_truoc_chuyen(lich_chay_id, tai_xe_id, items, ghi_chu=No
 
     try:
         with db.transaction() as cur:
-            cur.execute("SELECT * FROM lich_chay WHERE id = %s LIMIT 1", (int(lich_chay_id),))
+            cur.execute("SELECT * FROM lich_chay WHERE id = %s FOR UPDATE", (int(lich_chay_id),))
             lich = cur.fetchone()
             if not lich:
                 return None, 404, "Không tìm thấy lịch chạy."
@@ -72,6 +96,13 @@ def tai_xe_gui_checklist_truoc_chuyen(lich_chay_id, tai_xe_id, items, ghi_chu=No
 
             if int(lich.get("tai_xe_id") or 0) != int(tai_xe_id):
                 return None, 403, "Bạn không phải tài xế được phân công cho lịch chạy này."
+
+            # P1-02: Chi nhan checklist trong giai doan truoc chuyen (kiem tra trong cung transaction)
+            if lich.get("trang_thai") not in LICH_CHAY_CHECKLIST_ALLOWED:
+                return None, 409, (
+                    f"Lịch chạy đang ở trạng thái {lich.get('trang_thai')}, "
+                    "chỉ được gửi checklist khi lịch ở trạng thái CHO_XAC_NHAN, DA_XAC_NHAN hoặc SAP_CHAY."
+                )
 
             bao_cao_id = None
             if ket_qua_tong == "KHONG_DAT":
@@ -148,7 +179,7 @@ def tai_xe_gui_checklist_truoc_chuyen(lich_chay_id, tai_xe_id, items, ghi_chu=No
         )
         msg = (
             f"Checklist KHÔNG ĐẠT ({', '.join(failed_required)}). "
-            f"Hệ thống đã tự động tạo báo cáo sự cố #{bao_cao_id} và tạm chặn bắt đầu chuyến."
+            f"Hệ thống đã tự động ghi nhận báo cáo sự cố #{bao_cao_id}."
             if ket_qua_tong == "KHONG_DAT"
             else "Checklist kiểm tra xe trước chuyến ĐẠT yêu cầu an toàn."
         )
@@ -158,12 +189,33 @@ def tai_xe_gui_checklist_truoc_chuyen(lich_chay_id, tai_xe_id, items, ghi_chu=No
         return None, 500, "Lưu checklist kiểm tra trước chuyến thất bại."
 
 
-def lay_checklist_theo_lich(lich_chay_id):
+def lay_checklist_theo_lich(lich_chay_id, current_assignment_only=False):
+    """
+    Lay danh sach checklist cua lich chay.
+    P0-05: Neu current_assignment_only=True, chi lay checklist khop dung (tai_xe_id, xe_id)
+    hien tai cua lich_chay de khong ap dung ket qua kiem tra xe/tai xe cu cho phan cong moi.
+    Lich su day du van duoc giu nguyen khi current_assignment_only=False.
+    """
     try:
-        rows = db.fetch_all(
-            "SELECT * FROM checklist_truoc_chuyen WHERE lich_chay_id = %s ORDER BY id DESC LIMIT 10",
-            (int(lich_chay_id),),
-        )
+        if current_assignment_only:
+            rows = db.fetch_all(
+                """
+                SELECT c.*
+                FROM checklist_truoc_chuyen c
+                JOIN lich_chay lc ON lc.id = c.lich_chay_id
+                WHERE c.lich_chay_id = %s
+                  AND c.tai_xe_id = lc.tai_xe_id
+                  AND c.xe_id = lc.xe_id
+                ORDER BY c.id DESC
+                LIMIT 10
+                """,
+                (int(lich_chay_id),),
+            )
+        else:
+            rows = db.fetch_all(
+                "SELECT * FROM checklist_truoc_chuyen WHERE lich_chay_id = %s ORDER BY id DESC LIMIT 10",
+                (int(lich_chay_id),),
+            )
         for row in rows:
             row["chi_tiet"] = db.fetch_all(
                 "SELECT * FROM checklist_truoc_chuyen_chi_tiet WHERE checklist_id = %s ORDER BY id ASC",
@@ -175,15 +227,8 @@ def lay_checklist_theo_lich(lich_chay_id):
 
 
 def kiem_tra_checklist_bi_chan(lich_chay_id):
-    """Tra ve True neu checklist moi nhat cua lich chay la KHONG_DAT."""
-    try:
-        row = db.fetch_one(
-            "SELECT ket_qua_tong FROM checklist_truoc_chuyen WHERE lich_chay_id = %s ORDER BY id DESC LIMIT 1",
-            (int(lich_chay_id),),
-        )
-        return bool(row and row.get("ket_qua_tong") == "KHONG_DAT")
-    except Exception:
-        return False
+    """P0-01b: Checklist chi luu thong tin, khong chan thao tac ghi nhan chuyen."""
+    return False
 
 
 # ============================================================

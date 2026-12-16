@@ -1,6 +1,7 @@
 from collections import deque
 from datetime import datetime
 import json
+import logging
 import os
 import queue
 import threading
@@ -255,6 +256,50 @@ def dispatch_camera_offline_alerts(offline_events):
 
 
 _watcher_started = False
+_watcher_logger = logging.getLogger("dacn1.watcher")
+_watcher_health_lock = threading.Lock()
+_watcher_health = {
+    "last_success_at": None,
+    "last_error": None,
+    "last_error_at": None,
+    "runs_ok": 0,
+    "runs_failed": 0,
+}
+
+
+def get_watcher_health():
+    with _watcher_health_lock:
+        return dict(_watcher_health)
+
+
+def _run_watcher_tick(tick):
+    """P1-05: Chay 1 chu ky giam sat nen, ghi log loi va theo doi lan quet thanh cong gan nhat."""
+    try:
+        offline_events = quet_camera_mat_ket_noi(timeout_seconds=60)
+        if offline_events:
+            dispatch_camera_offline_alerts(offline_events)
+        # FIX-08: Quet chuyen tre gio moi ~5 phut (15 x 20s)
+        if tick % 15 == 0:
+            for ov in quet_chuyen_tre_gio():
+                broadcast_event({
+                    "type": "TRIP_OVERRUN",
+                    "chuyen_thuc_te_id": ov.get("chuyen_thuc_te_id"),
+                    "driver_name": ov.get("ho_ten") or "N/A",
+                    "vehicle_name": ov.get("bien_so") or "N/A",
+                    "message": f"Chuyến #{ov.get('chuyen_thuc_te_id')} ({ov.get('tuyen_duong')}) đã vượt quá giờ kết thúc dự kiến!",
+                    "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                })
+        with _watcher_health_lock:
+            _watcher_health["last_success_at"] = datetime.now().isoformat()
+            _watcher_health["runs_ok"] += 1
+        return True
+    except Exception as e:
+        _watcher_logger.exception("Camera offline watcher tick #%s failed: %s", tick, e)
+        with _watcher_health_lock:
+            _watcher_health["last_error"] = str(e)
+            _watcher_health["last_error_at"] = datetime.now().isoformat()
+            _watcher_health["runs_failed"] += 1
+        return False
 
 
 def _camera_offline_watcher_loop():
@@ -264,23 +309,7 @@ def _camera_offline_watcher_loop():
     while True:
         time.sleep(20)
         tick += 1
-        try:
-            offline_events = quet_camera_mat_ket_noi(timeout_seconds=60)
-            if offline_events:
-                dispatch_camera_offline_alerts(offline_events)
-            # FIX-08: Quet chuyen tre gio moi ~5 phut (15 x 20s)
-            if tick % 15 == 0:
-                for ov in quet_chuyen_tre_gio():
-                    broadcast_event({
-                        "type": "TRIP_OVERRUN",
-                        "chuyen_thuc_te_id": ov.get("chuyen_thuc_te_id"),
-                        "driver_name": ov.get("ho_ten") or "N/A",
-                        "vehicle_name": ov.get("bien_so") or "N/A",
-                        "message": f"Chuyến #{ov.get('chuyen_thuc_te_id')} ({ov.get('tuyen_duong')}) đã vượt quá giờ kết thúc dự kiến!",
-                        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    })
-        except Exception:
-            pass
+        _run_watcher_tick(tick)
 
 
 def start_camera_offline_watcher():

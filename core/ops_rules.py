@@ -272,6 +272,45 @@ LICH_CHAY_ACTIVE_FOR_OVERLAP = {
 # Trang thai cho phep bat dau chuyen di (SCH-03: bat buoc da xac nhan)
 LICH_CHAY_READY_FOR_START = {"DA_XAC_NHAN", "SAP_CHAY"}
 
+# P1-02: Trang thai lich cho phep tai xe gui checklist truoc chuyen
+LICH_CHAY_CHECKLIST_ALLOWED = {"CHO_XAC_NHAN", "DA_XAC_NHAN", "SAP_CHAY"}
+
+# P1-03: Quy dinh buoc chuyen trang thai hop le khi cap nhat lich (PUT)
+LICH_CHAY_ALLOWED_UPDATE_TRANSITIONS = {
+    "CHO_XAC_NHAN": {"CHO_XAC_NHAN", "DA_HUY"},
+    "DA_XAC_NHAN": {"DA_XAC_NHAN", "SAP_CHAY", "CHO_XAC_NHAN", "DA_HUY"},
+    "SAP_CHAY": {"SAP_CHAY", "DA_XAC_NHAN", "CHO_XAC_NHAN", "DA_HUY"},
+    "BI_TU_CHOI": {"BI_TU_CHOI", "CHO_XAC_NHAN", "DA_HUY"},
+}
+
+
+def kiem_tra_chuyen_trang_thai_lich(current_status, target_status, actor_role=None):
+    """
+    P1-03: Kiem tra chuyen trang thai hop le theo trang thai hien tai va vai tro.
+    Tra ve (ok: bool, message: str | None).
+    """
+    if not target_status:
+        return True, None
+    cur = str(current_status or "").strip().upper()
+    tgt = str(target_status or "").strip().upper()
+    if tgt == cur:
+        return True, None
+
+    allowed = LICH_CHAY_ALLOWED_UPDATE_TRANSITIONS.get(cur, set())
+    if tgt not in allowed:
+        return (
+            False,
+            f"Không được phép chuyển trạng thái lịch từ {cur} sang {tgt}.",
+        )
+
+    if tgt == "DA_HUY" and actor_role and actor_role not in MANAGER_CONTROL_ROLES:
+        return (
+            False,
+            "Chỉ vai trò quản lý mới có quyền chuyển lịch sang trạng thái DA_HUY.",
+        )
+
+    return True, None
+
 # Trang thai lich da ket thuc hoac huy -> khong sua / khong gui yeu cau doi lich
 LICH_CHAY_TERMINAL_STATUSES = {
     "HOAN_THANH",

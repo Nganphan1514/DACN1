@@ -114,7 +114,6 @@ def test_retroactive_link_session_to_trip_on_late_start():
         def __init__(self):
             self._queue = [
                 {"id": 10, "tai_xe_id": 501, "xe_id": 3, "doi_xe_id": 1, "trang_thai": "DA_XAC_NHAN"},  # lich_chay
-                None,  # checklist
                 {"id": 3, "bien_so": "51A-11111", "trang_thai": "hoat_dong"},  # xe
                 None,  # dang_chay
                 None,  # existing 1-1
