@@ -41,4 +41,5 @@ RUN mkdir -p /app/snapshots /app/exports /app/logs
 EXPOSE 5000
 
 # Dung gevent async worker (--worker-connections 1000) de khong bi nghen thread khi nhieu Admin mo SSE dong thoi
-CMD ["gunicorn", "--workers", "1", "--worker-class", "gevent", "--worker-connections", "1000", "--timeout", "120", "--bind", "0.0.0.0:5000", "backend.app:app"]
+# Ho tro $PORT dong cua Render / Railway va mac dinh 5000 khi chay Docker local
+CMD ["sh", "-c", "gunicorn --workers 1 --worker-class gevent --worker-connections 1000 --timeout 120 --bind 0.0.0.0:${PORT:-5000} backend.app:app"]
