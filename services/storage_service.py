@@ -21,7 +21,7 @@ def is_storage_configured():
 
 
 def build_public_url(filename):
-    safe_name = os.path.basename(str(filename))
+    safe_name = os.path.basename(str(filename).replace("\\", "/"))
     return f"{SUPABASE_URL}/storage/v1/object/public/{SUPABASE_SNAPSHOT_BUCKET}/{safe_name}"
 
 
@@ -75,7 +75,7 @@ def create_signed_url(filename, expires_in=3600):
     """
     if not is_storage_configured():
         return None
-    safe_name = os.path.basename(str(filename))
+    safe_name = os.path.basename(str(filename).replace("\\", "/"))
     sign_url = f"{SUPABASE_URL}/storage/v1/object/sign/{SUPABASE_SNAPSHOT_BUCKET}/{safe_name}"
     headers = {
         "Authorization": f"Bearer {SUPABASE_SERVICE_KEY}",
@@ -111,4 +111,4 @@ def resolve_snapshot_url(stored_path):
             if signed:
                 return signed
         return text
-    return f"/api/snapshots/{os.path.basename(text)}"
+    return f"/api/snapshots/{os.path.basename(text.replace(chr(92), '/'))}"
