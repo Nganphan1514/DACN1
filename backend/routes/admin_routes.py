@@ -347,13 +347,12 @@ def admin_vehicles_page():
 @admin_bp.route("/api/admin/vehicles", methods=["GET"])
 @require_role(*FLEET_VIEW_ROLES)
 def api_admin_vehicles():
-    from backend.middleware.auth_guard import get_current_scope
-
-    data = lay_danh_sach_xe_admin(scope=get_current_scope())
+    scope = get_current_scope()
+    data = lay_danh_sach_xe_admin(scope=scope)
 
     if data and request.args.get("include") == "camera_status" and g.current_user["vai_tro"] in MONITOR_ROLES:
         counts_by_vehicle = defaultdict(Counter)
-        for device in lay_danh_sach_thiet_bi_camera(online_timeout_seconds=60):
+        for device in lay_danh_sach_thiet_bi_camera(online_timeout_seconds=60, scope=scope):
             if device.get("xe_id") is not None:
                 counts_by_vehicle[device["xe_id"]][device["health_status"]] += 1
         for item in data:
