@@ -1,0 +1,122 @@
+# KẾ HOẠCH CÔNG VIỆC NÂNG CẤP GIAO DIỆN HỆ THỐNG (UI/UX REDESIGN TASKS)
+
+> **Quy tắc thực hiện:** Tuân thủ nghiêm ngặt [AGENTS.md](../AGENTS.md) và [requirements.md](../requirements.md).
+> **Nguyên tắc vàng:** Chỉ chỉnh sửa giao diện (CSS, tokens, layout, JSX/HTML visual markup, icons, animation). **Tuyệt đối không sửa logic, API, database, AI hay test.**
+
+---
+
+## Giai đoạn 0 — Chuẩn bị & Khóa ranh giới an toàn
+- [ ] **T0.1 — Chạy kiểm thử baseline trước khi sửa UI:**
+  - Chạy `.\venv\Scripts\python.exe -m pytest -q --tb=short` và `cd mobile; npm test` để ghi nhận toàn bộ test pass trước khi bắt đầu.
+- [ ] **T0.2 — Chốt Design Direction & Bảng màu thống nhất (Web + Mobile):**
+  - Quyết định 1 bảng màu thống nhất cho toàn hệ thống (hoặc đồng bộ `design-system.css` + `sleep-alert-theme.js` trên Web với `mobile/src/theme/tokens.js` trên Mobile) để loại bỏ tình trạng lệch tông giữa trang dùng `ds-*` thuần, trang dùng Tailwind CDN và Mobile App.
+  - Chốt bộ typography (font stack, kích thước tiêu đề, body, badge), radius scale, shadow/border tokens, và bộ icon nhất quán (`Material Icons Round` / SVG trên Web, `Ionicons` trên Mobile).
+- [ ] **T0.3 — Kiểm kê xung đột CSS hiện tại trên Web:**
+  - Rà soát điểm giao nhau giữa `.ds-*`, `.sa-*`, `.v4-*` trong `backend/static/css/design-system.css` và các class Tailwind CDN trong `backend/templates/` để tránh vỡ layout khi chỉnh sửa.
+
+---
+
+## Giai đoạn 1 — Design System & Thành phần dùng chung trên Web
+- [ ] **T1.1 — Chuẩn hóa `backend/static/css/design-system.css`:**
+  - Tái cấu trúc biến CSS `:root` (nền, bề mặt 3 tầng, viền, chữ, màu thương hiệu, màu cảnh báo `safe`/`caution`/`danger`/`info`).
+  - Chuẩn hóa hệ thống component CSS: `.ds-card`, `.ds-stat`, `.ds-btn`, `.ds-input`, `.ds-select`, `.ds-badge`, `.ds-table` (desktop table + mobile card view), `.ds-item`, `.ds-toast`, `.ds-skeleton`, `.sa-dialog`.
+  - Bổ sung padding đáy hợp lý cho `.sa-driver-page` để nội dung không bị thanh bottom nav che mất.
+  - Đảm bảo `@media (prefers-reduced-motion: reduce)` hoạt động đầy đủ.
+- [ ] **T1.2 — Đồng bộ `backend/static/js/sleep-alert-theme.js`:**
+  - Cập nhật object màu `window.tailwind.config` khớp 100% với bảng màu trong `design-system.css` để các trang có Tailwind CDN hiển thị đồng bộ hoàn toàn.
+- [ ] **T1.3 — Nâng cấp giao diện component trong `backend/static/js/ui-kit.js`:**
+  - Làm đẹp giao diện `UI.openDrawer` (panel mượt, header/footer rõ ràng, scrollbar gọn), `UI.confirmAction` (chip lý do nhanh, phân cấp nút rõ), `UI.openLightbox` (hiển thị ảnh bằng chứng sắc nét, nút đóng dễ bấm), và `showDialog` (`dialog.sa-dialog`).
+  - **Ràng buộc:** Giữ nguyên tên hàm, tham số, giá trị Promise trả về và `UI.hasPerm`.
+- [ ] **T1.4 — Nâng cấp thanh điều hướng dùng chung:**
+  - `backend/templates/shared/admin_navigation.html` & `backend/static/js/admin-navigation.js`: Tinh chỉnh layout sidebar (nhóm menu, icon SVG/nhãn, trạng thái active `aria-current="page"`, badge `#sidebarPendingBadge`, chế độ thu gọn desktop và drawer mobile). **Giữ nguyên** ID `sidebar`, `navToggle`, `navClose`, `scrim`.
+  - `backend/templates/shared/driver_navigation.html`: Tinh chỉnh thanh điều hướng đáy (spacing 5 mục, icon + label căn giữa gọn, indicator active rõ, hiệu ứng blur/glass đẹp trên mobile).
+
+---
+
+## Giai đoạn 2 — Giao diện Đăng nhập & Trang công khai Web
+- [ ] **T2.1 — Thiết kế lại `backend/templates/auth/login.html`:**
+  - Làm mới bố cục 2 cột desktop / 1 cột mobile, phần giới thiệu **Sleep Alert** hiện đại, card đăng nhập nổi bật, input focus state rõ, nút hiện/ẩn mật khẩu (`#togglePassword`) tinh tế, hiển thị lỗi (`#message`) rõ ràng.
+  - **Ràng buộc:** Giữ nguyên toàn bộ ID (`loginForm`, `username`, `password`, `togglePassword`, `loginBtn`, `message`) cho `backend/static/js/login.js`.
+- [ ] **T2.2 — Làm đẹp `backend/templates/privacy.html`:**
+  - Đồng bộ header, card nội dung, typography và khả năng đọc trên cả desktop và mobile.
+
+---
+
+## Giai đoạn 3 — Giao diện Web Quản trị (7 trang trong `backend/templates/admin/`)
+- [ ] **T3.1 — `backend/templates/admin/dashboard.html`:**
+  - Làm mới phần Hero + badge trạng thái realtime (`[data-sync]`), khu vực `Công việc chính` (`sa-work-start`), 4 thẻ KPI (`ds-stats`) cân đối tương phản, bảng `Xe đang chạy` (`#xe_live`), thẻ `Kết nối camera` (`#device_status_list`), và danh sách `Xử lý cảnh báo` (`#alert_lifecycle_list`).
+  - **Ràng buộc:** Giữ nguyên toàn bộ `data-monitor`, `data-update-alerts`, các ID số liệu/container để `admin-dashboard.js` chạy chính xác.
+- [ ] **T3.2 — `backend/templates/admin/operations.html`:**
+  - Làm đẹp Top Command Bar sticky, thanh tab vận hành (`[data-operation-tab]`, `#cnt-*`), bố cục Master–Detail 2 cột (`#aiMasterList` / `#aiDetailPane`), và các tab `#panel-appeals`, `#panel-trips`, `#panel-requests`, `#panel-org`.
+  - Kiểm tra hiển thị badge đếm, nút hành động và cuộn độc lập trên màn hình desktop `1280px`/`1440px` và mobile.
+- [ ] **T3.3 — `backend/templates/admin/drivers.html`:**
+  - Chuẩn hóa header, bộ lọc tìm kiếm, thẻ/bảng danh sách tài xế, hiển thị trạng thái dữ liệu khuôn mặt & phân quyền, và styling các modal/drawer thao tác.
+  - **Ràng buộc:** Không chạm vào `<script>` xử lý API CRUD / đăng ký khuôn mặt / phân công trong file.
+- [ ] **T3.4 — `backend/templates/admin/vehicles.html`:**
+  - Chuẩn hóa danh sách xe, thẻ trạng thái xe/thiết bị camera, bộ lọc và modal tạo/sửa xe.
+- [ ] **T3.5 — `backend/templates/admin/scheduler.html`:**
+  - Làm đẹp giao diện điều phối lịch chạy, thẻ lịch, bộ lọc ngày/trạng thái, biểu mẫu tạo/sửa lịch, giữ nguyên toàn bộ ID & event bindings.
+- [ ] **T3.6 — `backend/templates/admin/reports.html`:**
+  - Chuẩn hóa giao diện danh sách báo cáo sự cố từ tài xế, bộ lọc trạng thái, thẻ chi tiết và nút xử lý.
+- [ ] **T3.7 — `backend/templates/admin/analytics.html`:**
+  - Làm mới 4 KPI cards (`#tong_canh_bao`, `#tong_buon_ngu`, `#tong_met_moi`, `#tong_bao_cao_su_co`), bảng `#top_tai_xe`, danh sách `#reportTypes`, nút xuất PDF (`/api/admin/export-pdf`).
+  - Cập nhật cấu hình **màu sắc/lưới/font hiển thị** (chỉ visual options) cho `#sleepChart` và `#reportChart` hài hòa với theme mới.
+
+---
+
+## Giai đoạn 4 — Giao diện Web Tài xế (8 trang trong `backend/templates/driver/`)
+- [ ] **T4.1 — `backend/templates/driver/dashboard.html`:**
+  - Tối ưu giao diện Cabin Web: banner trạng thái camera (`#ai-status-card`), thẻ ca chạy hiện tại, nút hành động nhanh, tương phản cao trong điều kiện thiếu sáng.
+- [ ] **T4.2 — `backend/templates/driver/schedules.html` & `backend/templates/driver/history.html`:**
+  - Làm đẹp `#cameraBanner`, `#activeTripBox`, Mini Stepper 3 bước (`Xác nhận → Checklist → Khởi hành`), danh sách thẻ lịch chạy, nút mở Drawer Checklist 6 mục, và bảng/danh sách lịch sử chạy.
+- [ ] **T4.3 — `backend/templates/driver/violations.html` & `backend/templates/driver/reports.html`:**
+  - Tinh chỉnh thẻ vi phạm AI, ảnh bằng chứng bấm mở Lightbox, timeline trạng thái khiếu nại, và form gửi báo cáo sự cố.
+- [ ] **T4.4 — `backend/templates/driver/notifications.html`:**
+  - Làm mới danh sách thông báo (phân biệt rõ đã đọc / chưa đọc bằng màu + biểu tượng + nhãn), empty state sạch sẽ.
+- [ ] **T4.5 — `backend/templates/driver/profile.html`:**
+  - Sắp xếp lại card thông tin hồ sơ tài xế, badge trạng thái khuôn mặt/tài khoản, lối tắt cập nhật thông tin & đăng ký khuôn mặt.
+- [ ] **T4.6 — `backend/templates/driver/register_face.html`:**
+  - Nâng cấp khung camera (`#video`), khung căn chỉnh khuôn mặt & hiệu ứng quét radar, hộp trạng thái (`#status`), nút chụp (`captureFace()`) dễ thao tác bằng 1 tay trên điện thoại.
+
+---
+
+## Giai đoạn 5 — Design Tokens & Components dùng chung trên Mobile (`mobile/`)
+- [ ] **T5.1 — Cập nhật `mobile/src/theme/tokens.js`:**
+  - Tinh chỉnh bảng màu `COLORS`, `RADIUS`, giữ nguyên toàn bộ tên key đang được các màn hình tham chiếu; có thể bổ sung `SPACING`, `TYPOGRAPHY`, `SHADOWS` dùng chung.
+- [ ] **T5.2 — Cập nhật Navigation Shell trong `mobile/App.js`:**
+  - Trau chuốt `tabBarStyle`, `tabBarLabelStyle`, màu active/inactive, khoảng cách safe area đáy. **Giữ nguyên** tên route tab và phân nhánh `isDriver`.
+- [ ] **T5.3 — Làm đẹp 5 UI Components trong `mobile/src/components/`:**
+  - `BottomSheet.js`: Làm đẹp thanh kéo (drag handle), nền backdrop, tiêu đề sheet, bo góc `RADIUS.sheet`.
+  - `SlideToConfirm.js`: Trau chuốt track, thumb kéo, mũi tên hướng dẫn, nhãn văn bản; **giữ nguyên** gesture logic và callback `onConfirm`.
+  - `ToastBanner.js`: Đồng bộ màu sắc, icon ngữ nghĩa, shadow và bo góc.
+  - `SkeletonCard.js`: Tinh chỉnh nhịp pulse/shimmer và cấu trúc placeholder giống card thật.
+  - `NearbyRestStopsCard.js`: Làm đẹp thẻ gợi ý trạm dừng nghỉ gần nhất (icon khoảng cách, tên trạm, nút chỉ đường), **giữ nguyên** props và logic GPS/Map.
+
+---
+
+## Giai đoạn 6 — Giao diện 12 Màn hình Mobile (`mobile/src/screens/`)
+- [ ] **T6.1 — Nhóm Xác thực & Cá nhân:**
+  - `LoginScreen.js`: Nâng cấp hero logo/thương hiệu, input username/password, nút cấu hình Server URL + sheet kiểm tra kết nối.
+  - `ProfileScreen.js`: Làm đẹp avatar/header hồ sơ, danh sách thông tin tài khoản, nút đăng xuất qua `BottomSheet`.
+- [ ] **T6.2 — Nhóm Tài xế (Driver Flow):**
+  - `DashboardScreen.js`: Trau chuốt Cabin Header (nút Thông báo + Báo sự cố SOS), thẻ trạng thái Camera & Khuôn mặt, nút mở AI Cam dự phòng, `NearbyRestStopsCard`, và banner cảnh báo buồn ngủ.
+  - `SchedulesScreen.js`: Làm đẹp card chuyến đang chạy, `SlideToConfirm` khởi hành/kết thúc, Mini Stepper 3 bước, và giao diện Drawer/Sheet Checklist 6 mục / Đổi lịch.
+  - `ViolationsScreen.js`: Làm đẹp danh sách vi phạm, modal/lightbox ảnh bằng chứng, sheet gửi khiếu nại & timeline trạng thái.
+  - `ReportsScreen.js` & `NotificationsScreen.js`: Đồng bộ card, badge trạng thái, form gửi báo cáo, empty & skeleton states.
+- [ ] **T6.3 — Nhóm Camera AI (Full-screen Flows):**
+  - `MonitorScreen.js`: Làm đẹp HUD giám sát AI trên camera điện thoại (chỉ số EAR/MAR/trạng thái rõ nét, không che mặt).
+  - `FaceRecognizeScreen.js` & `FaceRegisterScreen.js`: Làm đẹp khung hướng dẫn khuôn mặt/CCCD, progress indicator thu thập mẫu, nút điều khiển rõ ràng trong điều kiện ánh sáng cabin.
+- [ ] **T6.4 — Nhóm Quản trị trên Mobile:**
+  - `AdminDriversScreen.js` & `AdminOpsScreen.js`: Làm đẹp thẻ tài xế, thẻ điều hành/xử lý sự cố, bộ lọc nhanh, giữ nguyên hoàn toàn kiểm tra `AuthContext.hasPermission()`.
+
+---
+
+## Giai đoạn 7 — Kiểm thử Hồi quy & Nghiệm thu Giao diện
+- [ ] **T7.1 — Kiểm tra phạm vi thay đổi (`git diff`):**
+  - Xác nhận không có thay đổi nào trong `backend/routes/`, `backend/middleware/`, `database/`, `core/`, `detection/`, `face_auth/`, `alerts/`, `services/`, `tests/`, `main.py`, `mobile/src/config/`, `mobile/src/context/`, `mobile/src/services/`, `mobile/src/utils/`.
+- [ ] **T7.2 — Chạy lại toàn bộ test tự động:**
+  - `.\venv\Scripts\python.exe -m pytest -q --tb=short` → phải đạt 100%.
+  - `cd mobile; npm test` → phải đạt 100%.
+- [ ] **T7.3 — Kiểm tra trực quan & Responsive thực tế:**
+  - Web: Mở bằng `run_web.bat`, kiểm tra các trang Auth, Admin (7 trang), Driver (8 trang) ở các kích thước `375px` (Mobile), `768px` (Tablet), `1280px` và `1440px` (Desktop). Kiểm tra Console trình duyệt không phát sinh lỗi JS (`ReferenceError`, `null.addEventListener`, v.v.).
+  - Mobile: Mở bằng `run_expo.bat`, kiểm tra luồng đăng nhập Admin & Tài xế, điều hướng 4 tab, các BottomSheet, Lightbox và không bị lệch Safe Area.
