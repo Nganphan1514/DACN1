@@ -1,0 +1,10 @@
+DACN1 Vietnamese alert audio
+
+Synthesized with Piper using the vi_VN-vais1000-medium voice from the Rhasspy Piper voices project.
+Model card: https://huggingface.co/rhasspy/piper-voices/blob/3d796cc2f2c884b3517c527507e084f7bb245aea/vi/vi_VN/vais1000/medium/MODEL_CARD
+
+Voice training corpus: VAIS-1000 Vietnamese Speech Synthesis Corpus.
+Source: https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus
+Dataset license: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+
+The audio files contain DACN1 alert text synthesized with this model, normalized for loudness and encoded as MP3.

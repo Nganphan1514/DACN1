@@ -8,7 +8,8 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { useCameraPermissions } from "expo-camera";
+import MonitorCamera from "../components/MonitorCamera";
 import { apiRequest, getApiBaseUrl } from "../config/api";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -22,7 +23,7 @@ import {
   triggerNetworkRestoredAlert,
   triggerSpeakerSelfTest,
 } from "../services/alertAudioService";
-import { openNavigationToStop, syncDriverGpsToServer } from "../services/locationService";
+import { openNavigationToStop } from "../services/locationService";
 import {
   createOfflineEvent,
   enqueueOfflineEvent,
@@ -45,12 +46,13 @@ function getStatusColor(status) {
   if (status === "BUON NGU" || status === "KHONG PHAN HOI") return "#ef4444";
   if (status === "CAMERA BI CHE") return "#f59e0b";
   if (status === "MET MOI") return "#f97316";
+  if (status === "KIEM TRA TINH TAO") return COLORS.caution;
   if (status === "MAT TAP TRUNG") return "#eab308";
   if (status === "TINH TAO") return "#22c55e";
   return "#94a3b8";
 }
 
-export default function MonitorScreen() {
+export default function MonitorScreen({ nearestStop = null }) {
   const { user } = useAuth();
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef(null);
@@ -58,15 +60,16 @@ export default function MonitorScreen() {
   const sessionIdRef = useRef(0);
   const lastVoiceRef = useRef(0);
   const lastProbeRef = useRef(0);
-  const nearestStopRef = useRef(null);
+  const nearestStopRef = useRef(nearestStop);
   const offlineEngineRef = useRef(createOfflineMonitorEngine());
 
   const [monitoring, setMonitoring] = useState(false);
+  const [webCameraReady, setWebCameraReady] = useState(false);
+  const [speakerHint, setSpeakerHint] = useState("");
   const [isOfflineMode, setIsOfflineMode] = useState(false);
   const [checkActive, setCheckActive] = useState(false);
   const [countdownSec, setCountdownSec] = useState(0);
   const [pendingOutboxCount, setPendingOutboxCount] = useState(0);
-  const [nearestStop, setNearestStop] = useState(null);
   const [result, setResult] = useState({
     status: "SAN SANG",
     fatigue_score: 0,
@@ -113,12 +116,6 @@ export default function MonitorScreen() {
         trySyncOutbox({ announce: false });
       }
     });
-    syncDriverGpsToServer().then((res) => {
-      if (active && res.ok && res.data?.nearest_stop) {
-        nearestStopRef.current = res.data.nearest_stop;
-        setNearestStop(res.data.nearest_stop);
-      }
-    });
     return () => {
       active = false;
       runningRef.current = false;
@@ -126,6 +123,10 @@ export default function MonitorScreen() {
       stopAllAlerts();
     };
   }, []);
+
+  useEffect(() => {
+    nearestStopRef.current = nearestStop;
+  }, [nearestStop]);
 
   function triggerOnlineFeedback(status) {
     const now = Date.now();
@@ -342,6 +343,7 @@ export default function MonitorScreen() {
 
   const statusColor = getStatusColor(result.status);
   const fatiguePct = Math.max(0, Math.min(100, Number(result.fatigue_score || 0)));
+  const startDisabled = Platform.OS === "web" && !monitoring && !webCameraReady;
 
   return (
     <View style={styles.container}>
@@ -365,23 +367,29 @@ export default function MonitorScreen() {
           </View>
           <TouchableOpacity
             style={styles.testAudioBtn}
-            onPress={triggerSpeakerSelfTest}
+            onPress={async () => {
+              const spoken = await triggerSpeakerSelfTest();
+              if (Platform.OS === "web") {
+                setSpeakerHint(spoken ? "" : "Chưa phát được giọng tiếng Việt. Hãy kiểm tra quyền phát âm thanh của trình duyệt.");
+              }
+            }}
             accessibilityRole="button"
           >
             <Ionicons name="volume-high-outline" size={18} color={COLORS.info} />
             <Text style={styles.testAudioText}>Thử loa</Text>
           </TouchableOpacity>
         </View>
+        {speakerHint ? <Text accessibilityLiveRegion="polite" style={styles.sub}>{speakerHint}</Text> : null}
       </View>
 
       <ScrollView style={styles.body} contentContainerStyle={styles.content} removeClippedSubviews={false}>
-        <View style={[styles.cameraWrap, { borderColor: statusColor }]}>
-          <CameraView
-            ref={cameraRef}
-            style={styles.camera}
-            facing="front"
-            pictureSize={Platform.OS === "ios" ? "1920x1080" : undefined}
-          />
+        <MonitorCamera
+          cameraRef={cameraRef}
+          cameraStyle={styles.camera}
+          monitoring={monitoring}
+          onReadyChange={setWebCameraReady}
+          style={[styles.cameraWrap, { borderColor: statusColor }]}
+        >
           <View style={[styles.statusPill, { borderColor: statusColor }]}>
             <Ionicons name="pulse-outline" size={18} color={statusColor} />
             <Text style={[styles.statusPillText, { color: statusColor }]}>
@@ -408,38 +416,34 @@ export default function MonitorScreen() {
               </TouchableOpacity>
             </View>
           ) : null}
-        </View>
+        </MonitorCamera>
 
         {/* FATIGUE BAR */}
         <View style={styles.panel}>
-          <View style={styles.rowBetween}>
-            <Text style={styles.label}>
-              {isOfflineMode
-                ? "Mức độ mệt mỏi (Dự phòng cục bộ)"
-                : "Mức độ mệt mỏi (Fatigue)"}
-            </Text>
-            <Text style={[styles.pctText, { color: statusColor }]}>
-              {fatiguePct.toFixed(0)}%
-            </Text>
-          </View>
-          <View
-            style={styles.barTrack}
-            accessibilityRole="progressbar"
-            accessibilityLabel="Mức độ mệt mỏi"
-            accessibilityValue={{ text: `${fatiguePct.toFixed(0)} phần trăm` }}
-          >
-            <View
-              style={[
-                styles.barFill,
-                { width: `${fatiguePct}%`, backgroundColor: statusColor },
-              ]}
-            />
-          </View>
+          {!isOfflineMode ? (
+            <>
+              <View style={styles.rowBetween}>
+                <Text style={styles.label}>Mức độ mệt mỏi</Text>
+                <Text style={[styles.pctText, { color: statusColor }]}>
+                  {fatiguePct.toFixed(0)}%
+                </Text>
+              </View>
+              <View
+                style={styles.barTrack}
+                accessibilityRole="progressbar"
+                accessibilityLabel="Mức độ mệt mỏi"
+                accessibilityValue={{ text: `${fatiguePct.toFixed(0)} phần trăm` }}
+                  aria-valuetext={`${fatiguePct.toFixed(0)} phần trăm`}
+              >
+                <View style={[styles.barFill, { width: `${fatiguePct}%`, backgroundColor: statusColor }]} />
+              </View>
+            </>
+          ) : null}
 
           <Text style={styles.metrics}>
             {isOfflineMode
               ? "Chế độ ngoại tuyến: Giám sát camera cục bộ + còi/giọng nói + kiểm tra tỉnh táo định kỳ"
-              : `EAR: ${Number(result.ear || 0).toFixed(2)} • MAR: ${Number(result.mar || 0).toFixed(2)} • Pitch: ${Number(result.pitch || 0).toFixed(1)}° • Yaw: ${Number(result.yaw || 0).toFixed(1)}°`}
+              : `EAR: ${Number(result.ear || 0).toFixed(4)} • MAR: ${Number(result.mar || 0).toFixed(2)} • Pitch: ${Number(result.pitch || 0).toFixed(1)}° • Yaw: ${Number(result.yaw || 0).toFixed(1)}°`}
           </Text>
 
           {result.reasons && result.reasons.length > 0 ? (
@@ -482,8 +486,9 @@ export default function MonitorScreen() {
 
       <View style={styles.actions}>
         <TouchableOpacity
-          style={[styles.startBtn, monitoring && styles.stopBtn]}
+          style={[styles.startBtn, monitoring && styles.stopBtn, startDisabled && styles.startBtnDisabled]}
           onPress={toggleMonitoring}
+          disabled={startDisabled}
           accessibilityRole="button"
         >
           <Ionicons name={monitoring ? "pause-outline" : "play-outline"} size={20} color={COLORS.textPrimary} />
@@ -575,6 +580,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.button, paddingHorizontal: 14, paddingVertical: 10,
   },
   stopBtn: { backgroundColor: COLORS.dangerDark },
+  startBtnDisabled: { opacity: 0.55 },
   btnText: { ...TYPOGRAPHY.control, color: COLORS.textPrimary, fontWeight: "700", flexShrink: 1, textAlign: "center" },
   restShortcutBtn: {
     minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, padding: 10,

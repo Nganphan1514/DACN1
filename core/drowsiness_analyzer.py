@@ -13,6 +13,11 @@ from config.ai_config import (
     PITCH_LIMIT,
 )
 
+MAX_FRAME_SAMPLE_GAP = 2.0
+FATIGUE_RESET_SECONDS = 3.0
+EAR_ONLY_CLOSED_THRESHOLD = 0.15
+EAR_ONLY_RESET_THRESHOLD = 0.25
+
 
 class DrowsinessAnalyzer:
     """
@@ -21,7 +26,7 @@ class DrowsinessAnalyzer:
     - Theo doi nham mat keo dai, PERCLOS, tan suat chop mat/phut
     - Theo doi tan suat ngap that (>= 0.8s) trong 3 phut gan nhat
     - Theo doi guc dau (pitch) va mat tap trung / nhin lech duong (yaw)
-    - Tinh diem met moi tich luy 0..100 co hoi phuc dan (hysteresis)
+    - Tich luy diem khi nham mat hoac guc dau, ve 0 sau 3 giay binh thuong
     """
 
     def __init__(
@@ -38,11 +43,15 @@ class DrowsinessAnalyzer:
         head_down_confirm_time=HEAD_DOWN_CONFIRM_TIME,
         distraction_confirm_time=2.5,
         yawn_confirm_time=0.8,
+        ear_only_fatigue=False,
+        yaw_clear_limit=None,
     ):
-        self.ear_threshold = ear_threshold
+        self.ear_only_fatigue = ear_only_fatigue
+        self.ear_threshold = EAR_ONLY_CLOSED_THRESHOLD if ear_only_fatigue else ear_threshold
         self.mar_threshold = mar_threshold
         self.pitch_limit = pitch_limit
         self.yaw_limit = yaw_limit
+        self.yaw_clear_limit = yaw_limit if yaw_clear_limit is None else min(yaw_clear_limit, yaw_limit)
         self.drowsy_threshold = drowsy_threshold
         self.head_down_threshold = head_down_threshold
         self.perclos_threshold = perclos_threshold
@@ -64,15 +73,7 @@ class DrowsinessAnalyzer:
         self.reset_counters()
 
     def reset_counters(self):
-        self.drowsy_frames = 0
-        self.head_down_frames = 0
-        self.yawn_frames = 0
-        self.drowsy_start_time = None
-        self.head_down_start_time = None
-        self.yawn_start_time = None
-        self.yawn_counted_current = False
-        self.distraction_start_time = None
-        self.eye_closed = False
+        self.reset_frame_continuity()
         self.eye_window.clear()
         self.prob_window.clear()
         self.blink_timestamps.clear()
@@ -82,11 +83,29 @@ class DrowsinessAnalyzer:
         self.last_drowsy_count_time = 0.0
         self.fatigue_score = 0.0
 
+    def reset_frame_continuity(self):
+        self.last_frame_time = None
+        self.drowsy_frames = 0
+        self.head_down_frames = 0
+        self.yawn_frames = 0
+        self.drowsy_start_time = None
+        self.head_down_start_time = None
+        self.yawn_start_time = None
+        self.yawn_counted_current = False
+        self.fatigue_recovery_start = None
+        self.eye_closed = False
+        self.reset_distraction()
+
     def _prune_old_timestamps(self, now):
         while self.blink_timestamps and (now - self.blink_timestamps[0]) > 60.0:
             self.blink_timestamps.popleft()
         while self.yawn_timestamps and (now - self.yawn_timestamps[0]) > 180.0:
             self.yawn_timestamps.popleft()
+
+    def reset_distraction(self):
+        self.distraction_start_time = None
+        self.distraction_direction = 0
+        self.distraction_confirmed = False
 
     def update(
         self,
@@ -102,6 +121,9 @@ class DrowsinessAnalyzer:
         now=None,
     ):
         now = time.time() if now is None else now
+        if self.last_frame_time is not None and now - self.last_frame_time > MAX_FRAME_SAMPLE_GAP:
+            self.reset_frame_continuity()
+        self.last_frame_time = now
         self._prune_old_timestamps(now)
 
         # 1. Head down (Pitch)
@@ -114,11 +136,15 @@ class DrowsinessAnalyzer:
             self.head_down_start_time = None
 
         # 2. Distraction / Looking away (Yaw)
-        if abs(yaw) > self.yaw_limit:
-            if self.distraction_start_time is None:
+        distraction_direction = int(yaw > self.yaw_limit) - int(yaw < -self.yaw_limit)
+        if self.distraction_confirmed and yaw * self.distraction_direction > self.yaw_clear_limit:
+            distraction_direction = self.distraction_direction
+        if distraction_direction:
+            if distraction_direction != self.distraction_direction:
                 self.distraction_start_time = now
+            self.distraction_direction = distraction_direction
         else:
-            self.distraction_start_time = None
+            self.reset_distraction()
 
         distraction_duration = (
             (now - self.distraction_start_time)
@@ -126,6 +152,7 @@ class DrowsinessAnalyzer:
             else 0.0
         )
         is_distracted = distraction_duration >= self.distraction_confirm_time
+        self.distraction_confirmed = is_distracted
 
         # 3. Blink & Eye closed duration
         if ear < self.ear_threshold:
@@ -205,23 +232,27 @@ class DrowsinessAnalyzer:
             and self.drowsy_frames >= self.drowsy_threshold
         )
         head_down_long_enough = (
-            self.head_down_start_time is not None
+            not self.ear_only_fatigue
+            and self.head_down_start_time is not None
             and (now - self.head_down_start_time) >= self.head_down_confirm_time
             and self.head_down_frames >= self.head_down_threshold
         )
         perclos_danger = (
-            len(self.eye_window) >= self.min_perclos_frames
+            not self.ear_only_fatigue
+            and len(self.eye_window) >= self.min_perclos_frames
             and perclos >= self.perclos_threshold
             and self.drowsy_frames >= 10
             and eye_closed_duration >= min_sleep_eye_time
         )
         ai_drowsy_confirmed = (
-            avg_p_drowsy >= 0.65
+            not self.ear_only_fatigue
+            and avg_p_drowsy >= 0.65
             and self.drowsy_frames >= 10
             and eye_closed_duration >= min_sleep_eye_time
         )
         eye_plus_head_nod = (
-            eye_closed_duration >= min_sleep_eye_time
+            not self.ear_only_fatigue
+            and eye_closed_duration >= min_sleep_eye_time
             and pitch >= 10.0
         )
 
@@ -233,10 +264,12 @@ class DrowsinessAnalyzer:
             or eye_plus_head_nod
         )
 
+        has_sustained_eye_closure = eye_closed_duration >= 0.45
+
         # Phan loai 4 trang thai mat: OPEN | BLINK | EYES_CLOSED | SLEEPING
         if is_real_drowsy:
             eye_state = "SLEEPING"
-        elif self.eye_closed and eye_closed_duration >= 0.45:
+        elif has_sustained_eye_closure:
             eye_state = "EYES_CLOSED"
         elif self.eye_closed:
             eye_state = "BLINK"
@@ -244,6 +277,14 @@ class DrowsinessAnalyzer:
             eye_state = "OPEN"
 
         is_eyes_closed_only = eye_state == "EYES_CLOSED"
+        is_yawning = self.yawn_counted_current
+        has_repeated_yawning = self.yawn_frames > 10 or (
+            is_yawning and yawn_count_3m >= 2
+        )
+        has_fatigue_evidence = has_sustained_eye_closure or is_real_drowsy
+        ai_fatigue_confirmed = (
+            not self.ear_only_fatigue and has_fatigue_evidence and avg_p_fatigue >= 0.55
+        )
 
         if eye_closed_long_enough:
             reasons.append("NHAM MAT LAU")
@@ -255,66 +296,67 @@ class DrowsinessAnalyzer:
             reasons.append("PERCLOS CAO")
         if ai_drowsy_confirmed:
             reasons.append("AI BUON NGU")
-        if yawn_count_3m >= 2 or self.yawn_frames > 12:
+        if has_repeated_yawning:
             reasons.append("NGAP LIEN TUC")
-        if blink_rate_per_min >= 26:
+        if has_sustained_eye_closure and blink_rate_per_min >= 26:
             reasons.append("CHOP MAT DAY")
-        if avg_p_fatigue >= 0.55 and "NGAP LIEN TUC" not in reasons:
+        if ai_fatigue_confirmed and not has_repeated_yawning:
             reasons.append("AI MET MOI")
         if is_distracted:
             reasons.append("MAT TAP TRUNG")
 
-        # 8. Cap nhat Fatigue Score 0..100 (co tich luy va hoi phuc dan)
-        delta = 0.0
-        if is_real_drowsy:
-            delta += 12.0
-        elif is_eyes_closed_only:
-            # Chi nham mat tam thoi (chua phai ngu gat) -> tang rat nhe, khong nhay len BUON NGU
-            delta += 1.5
-
-        if avg_p_drowsy >= 0.50 and eye_closed_duration >= 0.45:
-            delta += avg_p_drowsy * 3.0
-        if avg_p_fatigue >= 0.45:
-            delta += avg_p_fatigue * 2.5
-        if len(self.eye_window) >= self.min_perclos_frames and perclos > 0.30:
-            delta += perclos * 4.0
-        if self.yawn_frames > 10 or yawn_count_3m >= 2:
-            delta += 1.8
-        if blink_rate_per_min >= 26:
-            delta += 1.0
-
-        if delta > 0:
-            # Gio nguy hiem / lai xe keo dai chi lam tang toc do tich luy khi co dau hieu met moi/buon ngu,
-            # khong tu dong day fatigue_score len 100% khi tai xe hoan toan tinh tao.
+        # 8. Giam sat du phong giu diem trong vung EAR chua ro trang thai mat.
+        if self.ear_only_fatigue:
+            if ear > EAR_ONLY_RESET_THRESHOLD:
+                self.fatigue_score = 0.0
+            elif has_fatigue_evidence:
+                delta = 12.0 if is_real_drowsy else 1.5
+                self.fatigue_score = min(100.0, self.fatigue_score + delta)
+                if is_real_drowsy:
+                    self.fatigue_score = max(70.0, self.fatigue_score)
+        elif has_fatigue_evidence:
+            self.fatigue_recovery_start = None
+            delta = 12.0 if is_real_drowsy else 1.5
+            if avg_p_fatigue >= 0.45:
+                delta += avg_p_fatigue * 2.5
+            if has_sustained_eye_closure:
+                if avg_p_drowsy >= 0.50:
+                    delta += avg_p_drowsy * 3.0
+                if perclos > 0.30:
+                    delta += perclos * 4.0
+                if blink_rate_per_min >= 26:
+                    delta += 1.0
             if is_dangerous_hour:
                 delta += 0.3
             if is_long_drive:
                 delta += 0.4
             self.fatigue_score = min(100.0, self.fatigue_score + delta)
+            if is_real_drowsy:
+                self.fatigue_score = max(70.0, self.fatigue_score)
         else:
-            # Hoi phuc tu tu khi tai xe tinh tao tro lai (cham hon mot chut vao gio nguy hiem / lai lau)
-            decay = 0.8 if (is_dangerous_hour or is_long_drive) else 1.2
-            self.fatigue_score = max(0.0, self.fatigue_score - decay)
-
-        if is_real_drowsy and self.fatigue_score < 70.0:
-            self.fatigue_score = 70.0
+            if self.fatigue_recovery_start is None:
+                self.fatigue_recovery_start = now
+            if now - self.fatigue_recovery_start >= FATIGUE_RESET_SECONDS:
+                self.fatigue_score = 0.0
+            else:
+                decay = 0.8 if (is_dangerous_hour or is_long_drive) else 1.2
+                self.fatigue_score = max(0.0, self.fatigue_score - decay)
 
         # 9. Phan loai 4 trang thai + risk_score tuong thich DB (0..10)
         risk_score = int(round(self.fatigue_score / 10.0))
+        is_fatigued = (
+            has_sustained_eye_closure and self.fatigue_score >= 30.0
+            if self.ear_only_fatigue
+            else self.fatigue_score >= 30.0 or has_repeated_yawning or ai_fatigue_confirmed
+        )
 
-        if is_real_drowsy or self.fatigue_score >= 65.0:
+        if is_real_drowsy:
             status = "BUON NGU"
             status_color = (0, 0, 255)
-            is_real_drowsy = True
         elif is_distracted:
             status = "MAT TAP TRUNG"
             status_color = (0, 215, 255)
-        elif (
-            self.fatigue_score >= 30.0
-            or yawn_count_3m >= 2
-            or avg_p_fatigue >= 0.55
-            or self.yawn_frames > 10
-        ):
+        elif is_fatigued:
             status = "MET MOI"
             status_color = (0, 165, 255)
         else:

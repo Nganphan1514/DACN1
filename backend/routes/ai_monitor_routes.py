@@ -19,7 +19,7 @@ from database.mysql_service import (
     save_detection_log,
     tao_su_kien_canh_bao,
 )
-from detection.head_pose import get_head_pose
+from detection.head_pose import get_head_pose_angles
 from detection.mediapipe_detector import detect_face_features
 from detection.predictor import predict_proba_dict
 from face_auth.embedding_service import decode_base64_image
@@ -72,11 +72,12 @@ def _get_driver_session(tai_xe_id):
         if session is None:
             # Tinh chinh nguong frame phu hop voi toc do ~1 FPS cua App Expo du phong
             analyzer = DrowsinessAnalyzer(
+                ear_only_fatigue=True,
                 drowsy_threshold=2,
-                head_down_threshold=2,
                 min_perclos_frames=8,
                 drowsy_confirm_time=1.2,
-                head_down_confirm_time=1.0,
+                yaw_limit=30.0,
+                yaw_clear_limit=25.0,
                 distraction_confirm_time=2.5,
                 yawn_confirm_time=0.8,
             )
@@ -194,6 +195,8 @@ def api_analyze_frame():
     face_landmarks, ear, mar, _annotated = detect_face_features(frame)
 
     if face_landmarks is None:
+        with _state_lock:
+            analyzer.reset_frame_continuity()
         return jsonify({
             "success": True,
             "data": {
@@ -210,10 +213,8 @@ def api_analyze_frame():
             },
         })
 
-    pitch, yaw = get_head_pose(face_landmarks, w, h)
+    model_pitch, model_yaw, pitch, yaw = get_head_pose_angles(face_landmarks, w, h)
     now = time.time()
-    current_hour = datetime.now().hour
-    is_dangerous_hour = (0 <= current_hour <= 5) or (13 <= current_hour <= 15)
 
     with _state_lock:
         current_perclos = (
@@ -225,8 +226,8 @@ def api_analyze_frame():
     ai_out = predict_proba_dict(
         ear=ear,
         mar=mar,
-        pitch=pitch,
-        yaw=yaw,
+        pitch=model_pitch,
+        yaw=model_yaw,
         perclos=current_perclos,
     )
 
@@ -239,7 +240,6 @@ def api_analyze_frame():
             prediction=ai_out["prediction"],
             confidence=ai_out["confidence"],
             probs=ai_out["probs"],
-            is_dangerous_hour=is_dangerous_hour,
             now=now,
         )
         status = result["status"]
@@ -293,7 +293,7 @@ def api_analyze_frame():
             "is_eyes_closed_only": result.get("is_eyes_closed_only", False),
             "fatigue_score": result["fatigue_score"],
             "risk_score": risk_score,
-            "ear": round(float(ear), 3),
+            "ear": round(float(ear), 4),
             "mar": round(float(mar), 3),
             "pitch": round(float(pitch), 1),
             "yaw": round(float(yaw), 1),

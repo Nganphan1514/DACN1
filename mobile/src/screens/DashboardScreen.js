@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Modal,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,7 +12,7 @@ import {
 import { Text, TextInput } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
-import * as Speech from "expo-speech";
+import { speakVietnamese } from "../services/alertAudioService";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
 import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
@@ -51,8 +52,9 @@ export default function DashboardScreen() {
   const [gpsReady, setGpsReady] = useState(false);
   const [gpsSyncing, setGpsSyncing] = useState(false);
   const [gpsError, setGpsError] = useState("");
+  const [restStopsStale, setRestStopsStale] = useState(false);
   const [drowsyAlertBanner, setDrowsyAlertBanner] = useState(null);
-  const lastHandledAlertRef = useRef(null);
+  const gpsSessionRef = useRef(null);
 
   const isDriver = user?.vai_tro === "tai_xe";
   const isAdmin = !isDriver;
@@ -98,71 +100,106 @@ export default function DashboardScreen() {
     loadData();
   }, [loadData]);
 
-  const handleSyncGps = useCallback(async ({ alertEventId = null, speakRestStop = false } = {}) => {
-    setGpsSyncing(true);
-    try {
-      const res = await syncDriverGpsToServer({ alertEventId });
-      if (res.ok && res.data) {
-        setGpsReady(true);
-        setGpsError("");
-        setNearbyStops(res.data.nearby_stops || []);
-        if (speakRestStop) {
-          const voiceText = res.data.voice_text;
-          Vibration.vibrate([0, 350, 150, 350]);
-          if (voiceText) {
-            setDrowsyAlertBanner(
-              `Xe vừa báo buồn ngủ! Đã gửi GPS thật về xe. Điểm nghỉ gần nhất: ${voiceText}.`
-            );
-            Speech.speak(
-              `Cảnh báo buồn ngủ từ xe. Gần đây có ${voiceText}. Hãy dừng xe nghỉ ngơi.`,
-              { language: "vi-VN", rate: 1.0 }
-            );
-          } else {
-            setDrowsyAlertBanner("Xe vừa báo buồn ngủ! Hãy tấp vào lề đường an toàn để nghỉ ngơi.");
-          }
-        }
-      } else {
-        setGpsError(res.error || "Không thể cập nhật GPS.");
-      }
-    } finally {
-      setGpsSyncing(false);
-    }
+  const applyGpsResult = useCallback((session, data, hasGps) => {
+    const updatedAt = data.updated_at ?? data.location_updated_at ?? 0;
+    if (gpsSessionRef.current !== session || updatedAt < session.updatedAt) return;
+
+    session.updatedAt = updatedAt;
+    setGpsReady(hasGps);
+    setNearbyStops(data.nearby_stops || []);
+    setRestStopsStale(Boolean(data.rest_stops_lookup_failed));
   }, []);
+
+  const handleSyncGps = useCallback(({ alertEventId = null, preferFresh = false } = {}) => {
+    const session = gpsSessionRef.current;
+    if (!session) return Promise.resolve(false);
+    if (session.request && !alertEventId) return session.request;
+
+    // Keep one GPS lookup active, with a fresh fix queued for a vehicle alert.
+    setGpsSyncing(true);
+    const request = Promise.resolve(session.request).then(async () => {
+      if (gpsSessionRef.current !== session) return false;
+      const res = await syncDriverGpsToServer({ alertEventId, preferFresh });
+      if (gpsSessionRef.current !== session) return false;
+      if (!res.ok || !res.data) {
+        setGpsError(res.error || "Không thể cập nhật GPS.");
+        return false;
+      }
+
+      setGpsError("");
+      applyGpsResult(session, res.data, true);
+      if (alertEventId) {
+        const voiceText = res.data.voice_text;
+        Vibration.vibrate([0, 350, 150, 350]);
+        if (voiceText) {
+          setDrowsyAlertBanner(
+            `Xe vừa báo buồn ngủ! Đã gửi GPS thật về xe. Điểm nghỉ gần nhất: ${voiceText}.`
+          );
+          speakVietnamese(`Cảnh báo buồn ngủ từ xe. Gần đây có ${voiceText}. Hãy dừng xe nghỉ ngơi.`, {
+            clip: "buon-ngu",
+            preferRecording: false,
+          });
+        } else {
+          setDrowsyAlertBanner("Xe vừa báo buồn ngủ! Hãy tấp vào lề đường an toàn để nghỉ ngơi.");
+        }
+      }
+      return true;
+    }).catch(() => {
+      if (gpsSessionRef.current === session) setGpsError("Không thể cập nhật GPS.");
+      return false;
+    }).finally(() => {
+      if (gpsSessionRef.current === session && session.request === request) {
+        session.request = null;
+        setGpsSyncing(false);
+      }
+    });
+    session.request = request;
+    return request;
+  }, [applyGpsResult]);
 
   // Luong GPS that + Lang nghe canh bao BUON_NGU tu Server (Xe -> Server -> Dien thoai -> Server -> Xe)
   useEffect(() => {
     if (!isDriver || !driverId) return undefined;
 
+    const session = { updatedAt: 0, request: null, polling: false, alertEventId: null };
+    gpsSessionRef.current = session;
+    setNearbyStops([]);
+    setGpsReady(false);
+    setGpsError("");
+    setRestStopsStale(false);
     handleSyncGps();
     const gpsTimer = setInterval(() => {
       handleSyncGps();
     }, 45000);
 
-    const alertPollTimer = setInterval(async () => {
-      const st = await fetchDriverLocationAlertStatus();
-      if (!st.ok || !st.data) return;
-      if (Array.isArray(st.data.nearby_stops) && st.data.nearby_stops.length > 0) {
-        setNearbyStops(st.data.nearby_stops);
-        setGpsReady(Boolean(st.data.has_real_gps));
+    async function pollLocation() {
+      if (session.polling) return;
+      session.polling = true;
+      try {
+        const st = await fetchDriverLocationAlertStatus();
+        if (gpsSessionRef.current !== session || !st.ok || !st.data) return;
+        applyGpsResult(session, st.data, Boolean(st.data.has_real_gps));
+        const { need_fresh_gps, alert_event_id } = st.data;
+        if (need_fresh_gps && alert_event_id && session.alertEventId !== alert_event_id) {
+          session.alertEventId = alert_event_id;
+          const synced = await handleSyncGps({ alertEventId: alert_event_id });
+          if (!synced) session.alertEventId = null;
+        }
+      } catch {
+        // Keep the previous results and retry on the next poll.
+      } finally {
+        session.polling = false;
       }
-      if (
-        st.data.need_fresh_gps &&
-        st.data.alert_event_id &&
-        lastHandledAlertRef.current !== st.data.alert_event_id
-      ) {
-        lastHandledAlertRef.current = st.data.alert_event_id;
-        handleSyncGps({
-          alertEventId: st.data.alert_event_id,
-          speakRestStop: true,
-        });
-      }
-    }, 5000);
+    }
+    pollLocation();
+    const alertPollTimer = setInterval(pollLocation, 5000);
 
     return () => {
+      gpsSessionRef.current = null;
       clearInterval(gpsTimer);
       clearInterval(alertPollTimer);
     };
-  }, [isDriver, driverId, handleSyncGps]);
+  }, [isDriver, driverId, handleSyncGps, applyGpsResult]);
 
   async function handleCompleteTrip() {
     if (!activeTrip) return;
@@ -335,8 +372,9 @@ export default function DashboardScreen() {
               gpsReady={gpsReady}
               syncing={gpsSyncing}
               gpsError={gpsError}
+              restStopsStale={restStopsStale}
               drowsyAlertBanner={drowsyAlertBanner}
-              onRefreshGps={() => handleSyncGps()}
+              onRefreshGps={() => handleSyncGps({ preferFresh: true })}
             />
 
             {/* CAMERA CABIN CARD + NUT AI CAM DU PHONG */}
@@ -391,8 +429,10 @@ export default function DashboardScreen() {
                 onPress={() => setAiCamModal(true)}
                 accessibilityRole="button"
               >
-                <Ionicons name="phone-portrait-outline" size={20} color={COLORS.textPrimary} />
-                <Text style={styles.aiCamBtnText}>Mở AI Cam dự phòng trên điện thoại</Text>
+                <Ionicons name={Platform.OS === "web" ? "videocam-outline" : "phone-portrait-outline"} size={20} color={COLORS.textPrimary} />
+                <Text style={styles.aiCamBtnText}>
+                  {Platform.OS === "web" ? "Mở AI Cam dự phòng" : "Mở AI Cam dự phòng trên điện thoại"}
+                </Text>
               </TouchableOpacity>
             </View>
 
@@ -439,7 +479,7 @@ export default function DashboardScreen() {
             <Ionicons name="arrow-back" size={20} color="#fff" />
             <Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>Quay lại Cabin</Text>
           </TouchableOpacity>
-          <MonitorScreen />
+          <MonitorScreen nearestStop={nearbyStops[0] ?? null} />
         </SafeAreaView>
       </Modal>
 

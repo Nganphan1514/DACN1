@@ -435,8 +435,9 @@ def _sync_rest_stop_from_server(tai_xe_id):
         if not info:
             return
         nearest = info.get("nearest_stop")
-        if nearest:
-            set_cached_rest_stop(nearest)
+        if info.get("has_real_gps"):
+            stop_timestamp = "rest_stops_updated_at" if nearest else "location_updated_at"
+            set_cached_rest_stop(nearest, fetched_at=info.get(stop_timestamp))
         if info.get("should_announce") and info.get("voice_text"):
             safe_speak(
                 f"Đã định vị vị trí GPS. Gần đây có {info['voice_text']}. Hãy dừng xe nghỉ ngơi."
@@ -448,7 +449,7 @@ def _sync_rest_stop_from_server(tai_xe_id):
 
 # RESET BỘ ĐẾM BUỒN NGỦ
 
-analyzer = DrowsinessAnalyzer()
+analyzer = DrowsinessAnalyzer(ear_only_fatigue=True)
 
 
 def reset_bo_dem_buon_ngu():
@@ -820,6 +821,8 @@ try:
             frame,
             return_eye_detail=True
         )
+        if face_landmarks is None:
+            analyzer.reset_frame_continuity()
     
     # CALIBRATION 3 GIÂY ĐẦU
     
@@ -936,9 +939,8 @@ try:
     
     if face_landmarks:
 
-        # Sau khi calibration xong mới chuẩn hoá EAR rồi mới nhận diện tài xế / chạy AI.
-        if eye_calibrator.ready:
-            ear = eye_calibrator.normalize_ear(left_ear, right_ear)
+        # SVM uses calibrated EAR. The displayed EAR and fatigue thresholds use the same raw value.
+        model_ear = eye_calibrator.normalize_ear(left_ear, right_ear) if eye_calibrator.ready else ear
 
         face_missing_start_time = None
         occlusion_alert_sent = False
@@ -1122,7 +1124,7 @@ try:
             else 0.0
         )
         ai_out = predict_proba_dict(
-            ear=ear,
+            ear=model_ear,
             mar=mar,
             pitch=pitch,
             yaw=yaw,
@@ -1141,8 +1143,6 @@ try:
             prediction=prediction,
             confidence=confidence,
             probs=ai_out["probs"],
-            is_dangerous_hour=is_dangerous_hour,
-            is_long_drive=is_long_drive,
             now=now,
         )
 

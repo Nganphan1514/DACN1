@@ -1,12 +1,12 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Animated, Easing, Platform, StyleSheet, View } from "react-native";
 import { COLORS, RADIUS } from "../theme/tokens";
 
 export default function SkeletonCard({ height = 110, style }) {
   const pulse = useRef(new Animated.Value(0.55)).current;
 
   useEffect(() => {
-    const timing = { duration: 950, easing: Easing.inOut(Easing.ease), useNativeDriver: true };
+    const timing = { duration: 950, easing: Easing.inOut(Easing.ease), useNativeDriver: Platform.OS !== "web" };
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { ...timing, toValue: 1 }),

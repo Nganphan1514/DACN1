@@ -69,7 +69,7 @@ def render_hud(
         f"Tai xe: {ten_tai_xe} ({'HOP LE' if nguoi_lai_hop_le else 'CHUA XAC THUC'})",
         f"Xe: {vehicle_name} | {'DANG CHAY' if xe_dang_chay else 'TAM DUNG'}",
         probs_text,
-        f"EAR: {ear:.2f} | MAR: {mar:.2f} | PERCLOS: {perclos:.2f}",
+        f"EAR: {ear:.4f} | MAR: {mar:.2f} | PERCLOS: {perclos:.2f}",
         f"Pitch: {pitch:.1f} | Yaw: {yaw:.1f} | Risk: {risk_score}/10",
         f"Blink/min: {blink_rate_per_min} (Tong: {blink_count}) | Ngap(3p): {yawn_count_3m}",
         f"So lan buon ngu: {drowsy_count} | FPS: {fps} | {runtime}s",

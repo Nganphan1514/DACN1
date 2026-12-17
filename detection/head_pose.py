@@ -18,6 +18,12 @@ _MODEL_POINTS_3D = np.array(
 
 
 def get_head_pose(face_landmarks, w, h):
+    pitch, yaw, _, _ = get_head_pose_angles(face_landmarks, w, h)
+    return pitch, yaw
+
+
+def get_head_pose_angles(face_landmarks, w, h):
+    """Return model pitch/yaw followed by pitch/yaw relative to the lens."""
     try:
         face_2d = np.array(
             [
@@ -41,8 +47,8 @@ def get_head_pose(face_landmarks, w, h):
             dist_matrix,
             flags=cv2.SOLVEPNP_ITERATIVE,
         )
-        if not success:
-            return (0.0, 0.0)
+        if not success or not np.isfinite(trans_vec).all() or trans_vec[2, 0] <= 0:
+            return (0.0, 0.0, 0.0, 0.0)
 
         rmat, _ = cv2.Rodrigues(rot_vec)
         angles, _, _, _, _, _ = cv2.RQDecomp3x3(rmat)
@@ -50,7 +56,18 @@ def get_head_pose(face_landmarks, w, h):
         # Trong he toa do +Y xuong: cui dau xuong lam rmat xoay am quanh truc X -> dao dau de pitch > 0 la cui dau
         pitch = round(float(-angles[0]), 2)
         yaw = round(float(angles[1]), 2)
-        return (pitch, yaw)
+        # The face model's +Z axis points into the head. When the driver
+        # faces the lens, that axis aligns with the lens-to-face ray.
+        face_x, face_y, face_z = rmat[:, 2]
+        ray_x, ray_y, ray_z = trans_vec[:, 0]
+        camera_pitch = np.degrees(
+            np.arctan2(face_y, np.hypot(face_x, face_z))
+            - np.arctan2(ray_y, np.hypot(ray_x, ray_z))
+        )
+        camera_yaw = np.degrees(
+            np.arctan2(face_x * ray_z - face_z * ray_x, face_x * ray_x + face_z * ray_z)
+        )
+        return (pitch, yaw, round(float(camera_pitch), 2), round(float(camera_yaw), 2))
     except Exception as e:
         print("Loi head pose:", e)
-        return (0.0, 0.0)
+        return (0.0, 0.0, 0.0, 0.0)

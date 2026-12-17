@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from "react-nat
 import { Text } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
-import { openNavigationToStop } from "../services/locationService";
+import { openNavigationToStop, openNearbyRestStopsMap } from "../services/locationService";
 
 function getCategoryIcon(category) {
   if (category === "fuel") return "flame-outline";
@@ -22,9 +22,11 @@ export default function NearbyRestStopsCard({
   gpsReady = false,
   syncing = false,
   gpsError = "",
+  restStopsStale = false,
   drowsyAlertBanner = null,
   onRefreshGps,
 }) {
+  const error = gpsError || (restStopsStale ? "Nguồn bản đồ chưa trả kết quả cho vị trí này." : "");
   return (
     <View
       style={[
@@ -72,17 +74,30 @@ export default function NearbyRestStopsCard({
         </TouchableOpacity>
       </View>
 
-      {gpsError ? (
+      {error ? (
         <View style={styles.errorBox}>
           <Ionicons name="location-outline" size={18} color={COLORS.caution} />
-          <Text style={styles.errText}>{gpsError}</Text>
+          <Text style={styles.errText}>
+            {error}{stops.length ? " Đang hiển thị danh sách gần nhất." : ""}
+          </Text>
         </View>
-      ) : !stops.length ? (
-        <Text style={styles.emptyText}>
-          {syncing
-            ? "Đang định vị GPS thật và tìm trạm xăng / trạm dừng nghỉ gần nhất..."
-            : "Bấm 'Cập nhật GPS' để tìm trạm xăng và trạm dừng nghỉ gần vị trí hiện tại."}
-        </Text>
+      ) : null}
+      {!stops.length ? (
+        <View>
+          <Text style={styles.emptyText}>
+            {syncing
+              ? "Đang lấy vị trí và tìm điểm nghỉ gần đây..."
+              : gpsReady && !error
+                ? "Chưa tìm thấy trạm xăng hoặc điểm nghỉ gần vị trí hiện tại."
+                : "Bấm 'Cập nhật GPS' để tìm trạm xăng và trạm dừng nghỉ gần vị trí hiện tại."}
+          </Text>
+          {!syncing && (restStopsStale || gpsError) ? (
+            <TouchableOpacity style={[styles.refreshBtn, styles.mapFallback]} onPress={openNearbyRestStopsMap} accessibilityRole="button">
+              <Ionicons name="map-outline" size={16} color={COLORS.info} />
+              <Text style={styles.refreshText}>Tìm trên Google Maps</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       ) : (
         <View style={styles.stopList}>
           {stops.slice(0, 4).map((stop, idx) => {
@@ -117,6 +132,10 @@ export default function NearbyRestStopsCard({
               </View>
             );
           })}
+          <Text style={styles.stopMeta}>
+            {stops[0].source === "osm_snapshot" ? "Dữ liệu bản đồ lưu sẵn · " : ""}
+            © OpenStreetMap contributors
+          </Text>
         </View>
       )}
     </View>
@@ -181,6 +200,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontWeight: "700",
   },
+  mapFallback: { alignSelf: "flex-start", marginTop: 10 },
   alertBox: {
     flexDirection: "row",
     alignItems: "flex-start",

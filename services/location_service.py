@@ -1,5 +1,8 @@
+from functools import lru_cache
+import json
 import math
 import os
+from pathlib import Path
 import sys
 import threading
 import time
@@ -13,14 +16,22 @@ from config.location_config import DEMO_LOCATION
 
 CACHE_TTL_SECONDS = 600  # 10 phut
 REAL_GPS_STALE_SECONDS = 900  # 15 phut
+EMPTY_CACHE_TTL_SECONDS = 60
+NEARBY_CACHE_RADIUS_KM = 0.25
+MAX_PLACES_CACHE_ENTRIES = 256
+OVERPASS_GLOBAL_URL = "https://overpass-api.de/api/interpreter"
+OVERPASS_ASIA_URL = "https://ovp.dresel.systems/api-as/interpreter"
+REST_STOP_SNAPSHOT = Path(__file__).with_name("data") / "central_vietnam_rest_stops.json"
 
 _cache_lock = threading.Lock()
 _cached_key = None
 _cached_rest_stop = None
 _cached_at = 0.0
+_cached_real_rest_stop = None
+_cached_real_at = 0.0
 _fetch_in_progress = False
 
-# Cache danh sach tram xang / tram nghi theo o luoi toa do (~300m)
+# Cache theo khu vuc tim kiem; tai su dung ket qua cua toa do lan can.
 _places_cache = {}
 _places_cache_lock = threading.Lock()
 
@@ -55,34 +66,59 @@ def _location_key(lat, lng):
     return (round(float(lat), 3), round(float(lng), 3))
 
 
-def _query_overpass_nearby(lat, lng, radius_m=5000, limit=8):
-    """
-    Truy van OpenStreetMap Overpass API lay ca Tram xang (fuel) va Tram dung nghi / Quan ca phe.
-    """
-    query = f"""
-    [out:json][timeout:6];
-    (
-      node["amenity"="fuel"](around:{radius_m},{lat},{lng});
-      way["amenity"="fuel"](around:{radius_m},{lat},{lng});
-      node["highway"~"rest_area|services"](around:{radius_m},{lat},{lng});
-      way["highway"~"rest_area|services"](around:{radius_m},{lat},{lng});
-      node["amenity"="cafe"](around:{min(radius_m, 3000)},{lat},{lng});
-    );
-    out center 25;
-    """
-    resp = requests.post(
-        "https://overpass-api.de/api/interpreter",
+def _overpass_bounds(lat, lng, radius_m):
+    latitude_delta = radius_m / 111_000
+    longitude_delta = latitude_delta / math.cos(math.radians(lat))
+    return lat - latitude_delta, lng - longitude_delta, lat + latitude_delta, lng + longitude_delta
+
+
+def _fetch_overpass_elements(url, query, timeout):
+    response = requests.post(
+        url,
         data={"data": query},
-        headers={"User-Agent": "DACN1 Driver Safety System/3.0"},
-        timeout=6,
+        headers={"User-Agent": "DACN1 Driver Safety System/3.0", "Accept": "application/json"},
+        timeout=timeout,
     )
-    if resp.status_code != 200:
-        return []
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict) or not isinstance(payload.get("elements"), list) or payload.get("remark"):
+        raise ValueError("Incomplete response from the nearby places provider")
+    return payload["elements"]
 
-    elements = (resp.json() or {}).get("elements") or []
+
+def _query_overpass_nearby(lat, lng, radius_m=5000, limit=8):
+    """Use the regional Overpass instance for Vietnam, with a global fallback."""
+    in_vietnam_region = 8 <= lat <= 24 and 102 <= lng <= 110
+    if in_vietnam_region:
+        bounds = ",".join(f"{coord:.6f}" for coord in _overpass_bounds(lat, lng, radius_m))
+        cafe_bounds = ",".join(f"{coord:.6f}" for coord in _overpass_bounds(lat, lng, min(radius_m, 3000)))
+    else:
+        bounds = f"around:{radius_m},{lat},{lng}"
+        cafe_bounds = f"around:{min(radius_m, 3000)},{lat},{lng}"
+
+    query = f"""
+    [out:json][timeout:4];
+    (
+      node["amenity"="fuel"]({bounds});
+      way["amenity"="fuel"]({bounds});
+      nwr["highway"~"^(rest_area|services)$"]({bounds});
+      node["amenity"="cafe"]({cafe_bounds});
+    );
+    out center;
+    """
+    if in_vietnam_region:
+        try:
+            elements = _fetch_overpass_elements(OVERPASS_ASIA_URL, query, (1.5, 5.0))
+        except (requests.RequestException, ValueError):
+            elements = _fetch_overpass_elements(OVERPASS_GLOBAL_URL, query, (1.0, 4.0))
+    else:
+        elements = _fetch_overpass_elements(OVERPASS_GLOBAL_URL, query, (1.5, 5.0))
+
+    return _select_nearby_rest_stops(elements, lat, lng, radius_m, limit)
+
+
+def _select_nearby_rest_stops(elements, lat, lng, radius_m, limit):
     results = []
-    seen_names = set()
-
     for el in elements:
         tags = el.get("tags") or {}
         p_lat = el.get("lat") or (el.get("center") or {}).get("lat")
@@ -112,11 +148,6 @@ def _query_overpass_nearby(lat, lng, radius_m=5000, limit=8):
         else:
             display_name = name
 
-        dedup_key = (category, display_name.lower())
-        if dedup_key in seen_names:
-            continue
-        seen_names.add(dedup_key)
-
         addr_parts = [
             tags.get("addr:housenumber"),
             tags.get("addr:street"),
@@ -125,102 +156,114 @@ def _query_overpass_nearby(lat, lng, radius_m=5000, limit=8):
         ]
         address = ", ".join([p for p in addr_parts if p]) or ""
 
-        dist_km = round(calculate_distance(lat, lng, float(p_lat), float(p_lng)), 2)
+        distance = calculate_distance(lat, lng, float(p_lat), float(p_lng))
+        max_radius = min(radius_m, 3000) if category == "cafe" else radius_m
+        if distance > max_radius / 1000:
+            continue
         results.append({
             "name": display_name,
             "category": category,
             "category_label": category_label,
-            "distance_km": dist_km,
+            "distance_km": round(distance, 2),
             "lat": round(float(p_lat), 6),
             "lng": round(float(p_lng), 6),
             "address": address,
         })
 
-    # Sap xep uu tien khoang cach gan nhat
+    # Keep the closest representation of a POI and keep same-brand sites in other blocks.
     results.sort(key=lambda item: item["distance_km"])
-    return results[:limit]
-
-
-def _query_nominatim_nearby(lat, lng, limit=6):
-    """
-    Fallback sang Nominatim neu Overpass qua tai/timeout.
-    """
-    headers = {"User-Agent": "DACN1 Driver Safety System/3.0"}
-    search_specs = [
-        ("fuel station", "fuel", "Trạm xăng"),
-        ("rest area", "rest_area", "Trạm dừng nghỉ"),
-        ("cafe", "cafe", "Điểm nghỉ / Cà phê"),
-    ]
-    results = []
+    unique = []
     seen = set()
-
-    for keyword, cat, cat_label in search_specs:
-        try:
-            url = "https://nominatim.openstreetmap.org/search"
-            params = {
-                "q": keyword,
-                "format": "json",
-                "limit": 4,
-                "viewbox": f"{lng - 0.04},{lat + 0.04},{lng + 0.04},{lat - 0.04}",
-                "bounded": 1,
-            }
-            resp = requests.get(url, params=params, headers=headers, timeout=5)
-            if resp.status_code != 200:
-                continue
-            for place in resp.json() or []:
-                p_lat = float(place["lat"])
-                p_lng = float(place["lon"])
-                full_name = place.get("display_name") or keyword
-                short_name = full_name.split(",")[0].strip()
-                if short_name.lower() in seen:
-                    continue
-                seen.add(short_name.lower())
-                results.append({
-                    "name": short_name,
-                    "category": cat,
-                    "category_label": cat_label,
-                    "distance_km": round(calculate_distance(lat, lng, p_lat, p_lng), 2),
-                    "lat": round(p_lat, 6),
-                    "lng": round(p_lng, 6),
-                    "address": full_name,
-                })
-        except Exception:
+    for place in results:
+        key = (place["category"], place["name"].casefold(), *_location_key(place["lat"], place["lng"]))
+        if key in seen:
             continue
+        seen.add(key)
+        unique.append(place)
+        if len(unique) >= limit:
+            break
+    return unique
 
-    results.sort(key=lambda item: item["distance_km"])
-    return results[:limit]
+
+@lru_cache(maxsize=1)
+def _load_rest_stop_snapshot():
+    try:
+        with REST_STOP_SNAPSHOT.open(encoding="utf-8") as source:
+            return json.load(source)
+    except (OSError, ValueError):
+        return None
 
 
-def find_nearby_rest_stops(lat, lng, radius_m=5000, limit=6):
-    """
-    Tim danh sach tram xang & tram dung nghi gan toa do GPS that (lat, lng).
-    Co cache 10 phut theo o luoi toa do de phan hoi cuc nhanh.
-    """
-    key = _location_key(lat, lng)
+def _snapshot_nearby(lat, lng, radius_m, limit, require_full_coverage=True):
+    snapshot = _load_rest_stop_snapshot()
+    if not snapshot:
+        return []
+    south, west, north, east = snapshot["bounds"]
+    # Avoid longitudes near the poles and lookups outside the extract.
+    if not (south - 0.1 <= lat <= north + 0.1 and west - 0.1 <= lng <= east + 0.1):
+        return []
+    if require_full_coverage:
+        low_lat, low_lng, high_lat, high_lng = _overpass_bounds(lat, lng, radius_m)
+        if not (south <= low_lat and west <= low_lng and high_lat <= north and high_lng <= east):
+            return []
+    places = _select_nearby_rest_stops(snapshot["elements"], lat, lng, radius_m, limit)
+    return [{**place, "source": "osm_snapshot"} for place in places]
+
+
+def _nearby_from_saved_places(places, lat, lng, radius_m):
+    nearby = []
+    for place in places:
+        distance = calculate_distance(lat, lng, place["lat"], place["lng"])
+        if distance <= radius_m / 1000:
+            nearby.append({**place, "distance_km": round(distance, 2)})
+    return sorted(nearby, key=lambda place: place["distance_km"])
+
+
+def _lookup_nearby_rest_stops(lat, lng, radius_m, limit):
+    """Return (places, fetched_at), or None if the provider could not answer."""
+    key = (*_location_key(lat, lng), radius_m, limit)
     now = time.time()
 
     with _places_cache_lock:
-        cached = _places_cache.get(key)
-        if cached and (now - cached["at"]) < CACHE_TTL_SECONDS:
-            return list(cached["places"])
+        closest = None
+        closest_distance = NEARBY_CACHE_RADIUS_KM
+        for cached_key, cached in _places_cache.items():
+            if cached_key[2:] != key[2:]:
+                continue
+            if not cached["places"] and cached_key != key:
+                continue
+            ttl = CACHE_TTL_SECONDS if cached["places"] else EMPTY_CACHE_TTL_SECONDS
+            if now - cached["at"] >= ttl:
+                continue
+            distance = calculate_distance(lat, lng, cached["lat"], cached["lng"])
+            if distance <= closest_distance:
+                closest = cached
+                closest_distance = distance
+        if closest is not None:
+            places = _nearby_from_saved_places(closest["places"], lat, lng, radius_m)
+            if places or not closest["places"]:
+                return places, closest["at"]
 
-    places = []
-    try:
-        places = _query_overpass_nearby(lat, lng, radius_m=radius_m, limit=limit)
-    except Exception:
-        places = []
-
+    places = _snapshot_nearby(lat, lng, radius_m, limit)
     if not places:
         try:
-            places = _query_nominatim_nearby(lat, lng, limit=limit)
-        except Exception:
-            places = []
+            places = _query_overpass_nearby(lat, lng, radius_m=radius_m, limit=limit)
+        except (requests.RequestException, ValueError):
+            places = _snapshot_nearby(lat, lng, radius_m, limit, require_full_coverage=False)
+            if not places:
+                return None
 
-    if places:
-        with _places_cache_lock:
-            _places_cache[key] = {"places": places, "at": time.time()}
+    fetched_at = time.time()
+    with _places_cache_lock:
+        if key not in _places_cache and len(_places_cache) >= MAX_PLACES_CACHE_ENTRIES:
+            _places_cache.pop(next(iter(_places_cache)))
+        _places_cache[key] = {"places": places, "at": fetched_at, "lat": lat, "lng": lng}
+    return places, fetched_at
 
-    return places
+
+def find_nearby_rest_stops(lat, lng, radius_m=5000, limit=6):
+    result = _lookup_nearby_rest_stops(float(lat), float(lng), radius_m, limit)
+    return result[0] if result else []
 
 
 def format_rest_stop_voice_text(stop):
@@ -247,8 +290,11 @@ def _get_or_create_driver_state(tai_xe_id):
             "lng": None,
             "accuracy": None,
             "location_updated_at": 0.0,
+            "location_request_id": 0,
+            "location_saved_id": 0,
             "nearby_stops": [],
-            "nearest_stop": None,
+            "rest_stops_updated_at": 0.0,
+            "rest_stops_lookup_failed": False,
             "pending_alert_event_id": None,
             "pending_alert_message": None,
             "pending_alert_at": 0.0,
@@ -258,6 +304,21 @@ def _get_or_create_driver_state(tai_xe_id):
         }
         _driver_states[tid] = state
     return state
+
+
+def _driver_stop_info(state, now):
+    updated_at = state["rest_stops_updated_at"]
+    places = list(state["nearby_stops"]) if now - updated_at <= REAL_GPS_STALE_SECONDS else []
+    if places and state["rest_stops_lookup_failed"]:
+        places = _nearby_from_saved_places(places, state["lat"], state["lng"], 5000)
+    nearest = places[0] if places else None
+    return {
+        "nearby_stops": places,
+        "nearest_stop": nearest,
+        "rest_stops_updated_at": updated_at,
+        "rest_stops_lookup_failed": state["rest_stops_lookup_failed"],
+        "voice_text": format_rest_stop_voice_text(nearest),
+    }
 
 
 def mark_driver_drowsy_alert(tai_xe_id, event_id=None, message=None):
@@ -281,18 +342,24 @@ def update_driver_location(tai_xe_id, lat, lng, accuracy=None, alert_event_id=No
     """
     lat_f = float(lat)
     lng_f = float(lng)
-    places = find_nearby_rest_stops(lat_f, lng_f, radius_m=5000, limit=6)
-    nearest = places[0] if places else None
+    with _driver_lock:
+        state = _get_or_create_driver_state(tai_xe_id)
+        state["location_request_id"] += 1
+        request_id = state["location_request_id"]
+        received_at = time.time()
+    result = _lookup_nearby_rest_stops(lat_f, lng_f, radius_m=5000, limit=6)
     now = time.time()
 
     with _driver_lock:
-        state = _get_or_create_driver_state(tai_xe_id)
-        state["lat"] = round(lat_f, 6)
-        state["lng"] = round(lng_f, 6)
-        state["accuracy"] = accuracy
-        state["location_updated_at"] = now
-        state["nearby_stops"] = places
-        state["nearest_stop"] = nearest
+        if request_id > state["location_saved_id"]:
+            state["lat"] = round(lat_f, 6)
+            state["lng"] = round(lng_f, 6)
+            state["accuracy"] = accuracy
+            state["location_saved_id"] = request_id
+            state["location_updated_at"] = max(received_at, math.nextafter(state["location_updated_at"], math.inf))
+            state["rest_stops_lookup_failed"] = result is None
+            if result is not None:
+                state["nearby_stops"], state["rest_stops_updated_at"] = result
 
         # Neu GPS nay duoc gui de phan hoi canh bao buon ngu -> bao xe doc tram nghi moi nhat
         active_alert_id = state.get("pending_alert_event_id")
@@ -303,15 +370,13 @@ def update_driver_location(tai_xe_id, lat, lng, accuracy=None, alert_event_id=No
             state["vehicle_announce_event_id"] = resp_id
             state["vehicle_should_announce"] = True
 
-    return {
-        "tai_xe_id": int(tai_xe_id),
-        "lat": round(lat_f, 6),
-        "lng": round(lng_f, 6),
-        "updated_at": now,
-        "nearest_stop": nearest,
-        "nearby_stops": places,
-        "voice_text": format_rest_stop_voice_text(nearest),
-    }
+        return {
+            "tai_xe_id": int(tai_xe_id),
+            "lat": state["lat"],
+            "lng": state["lng"],
+            "updated_at": state["location_updated_at"],
+            **_driver_stop_info(state, now),
+        }
 
 
 def get_driver_location_alert_status(tai_xe_id):
@@ -340,9 +405,7 @@ def get_driver_location_alert_status(tai_xe_id):
             "lat": state["lat"],
             "lng": state["lng"],
             "location_updated_at": state["location_updated_at"],
-            "nearest_stop": state["nearest_stop"],
-            "nearby_stops": list(state["nearby_stops"]),
-            "voice_text": format_rest_stop_voice_text(state["nearest_stop"]),
+            **_driver_stop_info(state, now),
         }
 
 
@@ -367,17 +430,14 @@ def get_vehicle_rest_stop_for_driver(tai_xe_id, consume_announce=True):
         if consume_announce and should_announce:
             state["vehicle_should_announce"] = False
 
-        nearest = state["nearest_stop"]
         return {
             "has_real_gps": is_fresh,
             "lat": state["lat"],
             "lng": state["lng"],
             "location_updated_at": state["location_updated_at"],
-            "nearest_stop": nearest,
-            "nearby_stops": list(state["nearby_stops"]),
+            **_driver_stop_info(state, now),
             "should_announce": should_announce,
             "alert_event_id": state.get("vehicle_announce_event_id"),
-            "voice_text": format_rest_stop_voice_text(nearest),
         }
 
 
@@ -385,14 +445,12 @@ def get_vehicle_rest_stop_for_driver(tai_xe_id, consume_announce=True):
 # CAC HAM CU TUONG THICH NGUOC CHO MAIN.PY (OFFLINE-FIRST CACHE)
 # ==============================================================================
 
-def set_cached_rest_stop(stop_dict):
+def set_cached_rest_stop(stop_dict, fetched_at=None):
     """Cap nhat cache cuc bo tren xe khi nhan duoc tram nghi tu GPS dien thoai qua Server."""
-    global _cached_rest_stop, _cached_at
-    if not stop_dict:
-        return
+    global _cached_real_rest_stop, _cached_real_at
     with _cache_lock:
-        _cached_rest_stop = stop_dict
-        _cached_at = time.time()
+        _cached_real_rest_stop = stop_dict
+        _cached_real_at = fetched_at if fetched_at is not None else time.time()
 
 
 def find_nearest_rest_stop():
@@ -413,7 +471,7 @@ def find_nearest_rest_stop():
         ):
             return _cached_rest_stop
 
-    places = find_nearby_rest_stops(lat, lng, radius_m=5000, limit=5)
+    places = find_nearby_rest_stops(lat, lng, radius_m=5000, limit=6)
     nearest = places[0] if places else None
     if nearest:
         with _cache_lock:
@@ -460,6 +518,9 @@ def get_cached_rest_stop():
     """
     Tra ve ngay ket qua diem dung trong cache (khong block).
     """
+    with _cache_lock:
+        if _cached_real_at and time.time() - _cached_real_at <= REAL_GPS_STALE_SECONDS:
+            return _cached_real_rest_stop
     prefetch_nearest_rest_stop_async()
     with _cache_lock:
         return _cached_rest_stop

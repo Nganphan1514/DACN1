@@ -1,17 +1,19 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, StyleSheet, View } from "react-native";
+import { Animated, Platform, StyleSheet, View } from "react-native";
 import { Text } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, RADIUS } from "../theme/tokens";
+
+const useNativeDriver = Platform.OS !== "web";
 
 export default function ToastBanner({ toast, onHide }) {
   const opacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (!toast?.message) return;
-    Animated.timing(opacity, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+    Animated.timing(opacity, { toValue: 1, duration: 200, useNativeDriver }).start();
     const timer = setTimeout(() => {
-      Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }).start(() => {
+      Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver }).start(() => {
         onHide && onHide();
       });
     }, 3400);

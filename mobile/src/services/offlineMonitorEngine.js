@@ -72,7 +72,6 @@ export function createOfflineMonitorEngine(userConfig = {}) {
     checkStartedAt: 0,
     checkPrompted: false,
     drowsyEscalatedForCurrentCheck: false,
-    fatigueScore: 0,
     prevFingerprint: null,
     stillnessStreak: 0,
     darkStreak: 0,
@@ -87,7 +86,6 @@ export function createOfflineMonitorEngine(userConfig = {}) {
       checkStartedAt: 0,
       checkPrompted: false,
       drowsyEscalatedForCurrentCheck: false,
-      fatigueScore: 0,
       prevFingerprint: null,
       stillnessStreak: 0,
       darkStreak: 0,
@@ -134,10 +132,9 @@ export function createOfflineMonitorEngine(userConfig = {}) {
     state.checkPrompted = false;
     state.drowsyEscalatedForCurrentCheck = false;
     state.stillnessStreak = 0;
-    state.fatigueScore = Math.max(0, state.fatigueScore - 50);
     return {
       status: "TINH TAO",
-      fatigue_score: state.fatigueScore,
+      fatigue_score: 0,
       reasons: ["XAC NHAN TINH TAO OFFLINE"],
       offline: state.offline,
       checkActive: false,
@@ -166,19 +163,12 @@ export function createOfflineMonitorEngine(userConfig = {}) {
     if (state.darkStreak >= cfg.darkStreakThreshold) {
       cameraObstructed = true;
       reasons.push("CAMERA BI CHE / QUA TOI (OFFLINE)");
-      state.fatigueScore = Math.min(80, state.fatigueScore + 8);
     }
 
     if (delta <= cfg.stillnessDeltaThreshold) {
       state.stillnessStreak += 1;
-      if (state.stillnessStreak >= Math.floor(cfg.stillnessTriggerFrames / 2)) {
-        state.fatigueScore = Math.min(85, state.fatigueScore + 6);
-      }
     } else {
       state.stillnessStreak = 0;
-      if (!state.checkActive && !cameraObstructed) {
-        state.fatigueScore = Math.max(0, state.fatigueScore - 4);
-      }
     }
 
     const duePeriodicCheck = now - state.lastConfirmedAt >= cfg.alertnessIntervalMs;
@@ -212,7 +202,6 @@ export function createOfflineMonitorEngine(userConfig = {}) {
       if (elapsedCheck >= cfg.alertnessTimeoutMs) {
         // H5: Phan biet ro 'KHONG PHAN HOI' / 'OFFLINE_UNRESPONSIVE' voi 'BUON NGU' da xac minh qua camera AI
         status = "KHONG PHAN HOI";
-        state.fatigueScore = 95;
         reasons.push("KHONG PHAN HOI KIEM TRA TINH TAO OFFLINE");
         shouldAlarmDrowsy = true;
         if (!state.drowsyEscalatedForCurrentCheck) {
@@ -220,18 +209,15 @@ export function createOfflineMonitorEngine(userConfig = {}) {
           shouldEnqueueEvent = true;
         }
       } else {
-        status = "MET MOI";
-        state.fatigueScore = Math.max(state.fatigueScore, 60);
+        status = "KIEM TRA TINH TAO";
       }
-    } else if (state.fatigueScore >= 45 && !cameraObstructed) {
-      status = "MET MOI";
     }
 
     return {
       status,
       eventType: status === "KHONG PHAN HOI" ? "OFFLINE_UNRESPONSIVE" : cameraObstructed ? "CAMERA_OBSTRUCTED" : "MET_MOI",
-      fatigue_score: Math.round(state.fatigueScore),
-      risk_score: Math.min(10, Math.round(state.fatigueScore / 10)),
+      fatigue_score: 0,
+      risk_score: shouldAlarmDrowsy ? 10 : 0,
       ear: 0,
       mar: 0,
       pitch: 0,

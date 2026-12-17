@@ -1,11 +1,12 @@
 import React, { useRef, useState } from "react";
-import { Animated, PanResponder, StyleSheet, View } from "react-native";
+import { Animated, PanResponder, Platform, StyleSheet, View } from "react-native";
 import { Text } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, RADIUS } from "../theme/tokens";
 
 const THUMB_SIZE = 48;
 const PADDING = 4;
+const useNativeDriver = Platform.OS !== "web";
 
 export default function SlideToConfirm({
   label = "Trượt để xác nhận",
@@ -31,20 +32,20 @@ export default function SlideToConfirm({
         Animated.timing(translateX, {
           toValue: maxSlide,
           duration: 120,
-          useNativeDriver: true,
+          useNativeDriver,
         }).start(() => {
           onConfirm && onConfirm();
           setTimeout(() => {
             Animated.spring(translateX, {
               toValue: 0,
-              useNativeDriver: true,
+              useNativeDriver,
             }).start();
           }, 400);
         });
       } else {
         Animated.spring(translateX, {
           toValue: 0,
-          useNativeDriver: true,
+          useNativeDriver,
         }).start();
       }
     },

@@ -76,23 +76,23 @@ def detect_face_features(frame, return_eye_detail=False):
             for idx in LEFT_EYE:
                 point = face_landmarks.landmark[idx]
 
-                x = int(point.x * w)
-                y = int(point.y * h)
+                x = point.x * w
+                y = point.y * h
 
                 left_eye.append((x, y))
 
-                cv2.circle(frame, (x, y), 2, (0, 255, 0), -1)
+                cv2.circle(frame, (int(x), int(y)), 2, (0, 255, 0), -1)
 
             # Mắt phải
             for idx in RIGHT_EYE:
                 point = face_landmarks.landmark[idx]
 
-                x = int(point.x * w)
-                y = int(point.y * h)
+                x = point.x * w
+                y = point.y * h
 
                 right_eye.append((x, y))
 
-                cv2.circle(frame, (x, y), 2, (0, 255, 0), -1)
+                cv2.circle(frame, (int(x), int(y)), 2, (0, 255, 0), -1)
 
             # Miệng
             for idx in MOUTH:
