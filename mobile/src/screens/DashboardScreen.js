@@ -4,18 +4,17 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   Vibration,
   View,
 } from "react-native";
+import { Text, TextInput } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Speech from "expo-speech";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
-import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 import BottomSheet from "../components/BottomSheet";
 import NearbyRestStopsCard from "../components/NearbyRestStopsCard";
 import SlideToConfirm from "../components/SlideToConfirm";
@@ -212,15 +211,17 @@ export default function DashboardScreen() {
 
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, isDriver && styles.cabinContent]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={loadData} tintColor={COLORS.primary} />
         }
       >
-        {/* TOP HEADER */}
-        <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.greeting}>Xin chào, {data?.ho_ten || user?.ten_dang_nhap}</Text>
+        <View style={[styles.headerRow, isDriver && styles.cabinHeader]}>
+          <View style={styles.headerIdentity}>
+            {isDriver && <Text style={styles.cabinTitle} accessibilityRole="header">Cabin</Text>}
+            <Text style={isDriver ? styles.cabinGreeting : styles.greeting}>
+              Xin chào, {data?.ho_ten || user?.ten_dang_nhap}
+            </Text>
             <View style={styles.rolePill}>
               <View style={styles.roleDot} />
               <Text style={styles.rolePillText}>
@@ -231,8 +232,14 @@ export default function DashboardScreen() {
 
           {isDriver && (
             <View style={styles.headerActions}>
-              <TouchableOpacity style={styles.iconCircle} onPress={() => setNotiSheet(true)}>
-                <Ionicons name="notifications-outline" size={20} color={COLORS.textPrimary} />
+              <TouchableOpacity
+                style={styles.headerButton}
+                onPress={() => setNotiSheet(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`Thông báo, ${unreadCount} chưa đọc`}
+              >
+                <Ionicons name="notifications-outline" size={20} color={COLORS.info} />
+                <Text style={styles.headerButtonText}>Thông báo</Text>
                 {unreadCount > 0 && (
                   <View style={styles.badgeDot}>
                     <Text style={styles.badgeDotText}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
@@ -240,10 +247,13 @@ export default function DashboardScreen() {
                 )}
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.iconCircle, { borderColor: "rgba(245,158,11,0.4)", backgroundColor: COLORS.cautionTint }]}
+                style={[styles.headerButton, styles.sosButton]}
                 onPress={() => setSosSheet(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Báo cáo sự cố nhanh (SOS)"
               >
                 <Ionicons name="warning-outline" size={20} color={COLORS.caution} />
+                <Text style={[styles.headerButtonText, styles.sosButtonText]}>Báo sự cố</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -299,10 +309,10 @@ export default function DashboardScreen() {
             {/* HERO CARD: CHUYEN DANG CHAY + SLIDE TO COMPLETE */}
             {activeTrip && (
               <View style={styles.heroTripCard}>
-                <View style={styles.rowBetween}>
+                <View style={styles.cabinCardHeader}>
                   <View style={styles.liveTag}>
-                    <View style={styles.liveDot} />
-                    <Text style={styles.liveTagText}>CHUYẾN ĐANG CHẠY • #{activeTrip.id}</Text>
+                    <Ionicons name="navigate-outline" size={16} color={COLORS.safe} />
+                    <Text style={styles.liveTagText}>Chuyến đang chạy · #{activeTrip.id}</Text>
                   </View>
                   <Text style={[styles.plateMini, TABULAR_NUMS]}>{activeTrip.bien_so || ""}</Text>
                 </View>
@@ -332,28 +342,36 @@ export default function DashboardScreen() {
             {/* CAMERA CABIN CARD + NUT AI CAM DU PHONG */}
             <View
               style={[
-                styles.card,
+                styles.cameraCard,
                 isCamOffline
-                  ? { backgroundColor: COLORS.dangerTint, borderColor: COLORS.danger }
+                  ? styles.cameraOffline
                   : isCamDegraded
-                  ? { backgroundColor: COLORS.cautionTint, borderColor: COLORS.caution }
-                  : { borderColor: "rgba(16,185,129,0.35)" },
+                  ? styles.cameraDegraded
+                  : camHealth === "ONLINE_HEALTHY" && styles.cameraHealthy,
               ]}
             >
-              <View style={styles.rowBetween}>
-                <Text style={styles.sectionLabel}>CAMERA CABIN AI</Text>
+              <View style={styles.cabinCardHeader}>
+                <View style={styles.cameraHeading}>
+                  <Ionicons name="videocam-outline" size={22} color={COLORS.textSecondary} />
+                  <Text style={styles.cameraTitle} accessibilityRole="header">Camera cabin AI</Text>
+                </View>
                 <View
                   style={[
                     styles.statusPill,
                     {
                       backgroundColor: isCamOffline
-                        ? COLORS.danger
+                        ? COLORS.dangerDark
                         : isCamDegraded
-                        ? COLORS.caution
-                        : COLORS.safe,
+                        ? COLORS.cautionDark
+                        : camHealth === "ONLINE_HEALTHY" ? COLORS.safeDark : COLORS.surfaceElevated,
                     },
                   ]}
                 >
+                  <Ionicons
+                    name={isCamOffline ? "cloud-offline-outline" : isCamDegraded ? "alert-circle-outline" : camHealth === "ONLINE_HEALTHY" ? "checkmark-circle-outline" : "help-circle-outline"}
+                    size={16}
+                    color={COLORS.textPrimary}
+                  />
                   <Text style={styles.statusPillText}>
                     {isCamOffline ? "OFFLINE" : isCamDegraded ? "CHẬP CHỜN" : camHealth === "ONLINE_HEALTHY" ? "ONLINE" : "CHƯA KẾT NỐI"}
                   </Text>
@@ -369,36 +387,41 @@ export default function DashboardScreen() {
               </Text>
 
               <TouchableOpacity
-                style={[styles.aiCamBtn, isCamOffline && { backgroundColor: COLORS.danger }]}
+                style={[styles.aiCamBtn, isCamOffline && { backgroundColor: COLORS.dangerDark }]}
                 onPress={() => setAiCamModal(true)}
+                accessibilityRole="button"
               >
-                <Ionicons name="eye-outline" size={18} color="#fff" />
-                <Text style={styles.aiCamBtnText}>Mở AI Cam Dự phòng trên điện thoại</Text>
+                <Ionicons name="phone-portrait-outline" size={20} color={COLORS.textPrimary} />
+                <Text style={styles.aiCamBtnText}>Mở AI Cam dự phòng trên điện thoại</Text>
               </TouchableOpacity>
             </View>
 
             {/* BENTO 2 COT: XE PHU TRACH & FACE 128D */}
             <View style={styles.bentoGrid}>
-              <View style={styles.bentoCard}>
-                <Ionicons name="bus-outline" size={22} color={COLORS.primary} />
-                <Text style={styles.bentoLabel}>XE PHỤ TRÁCH</Text>
+              <View style={styles.cabinTile}>
+                <View style={styles.tileIcon}>
+                  <Ionicons name="bus-outline" size={22} color={COLORS.info} />
+                </View>
+                <Text style={styles.bentoLabel}>Xe phụ trách</Text>
                 <Text style={[styles.bentoBig, TABULAR_NUMS]}>{data?.bien_so || "Chưa gán"}</Text>
                 <Text style={styles.bentoSub} numberOfLines={2}>
                   {data?.tuyen_duong || "Chưa có tuyến"}
                 </Text>
               </View>
 
-              <View style={styles.bentoCard}>
-                <Ionicons
-                  name="scan-circle-outline"
-                  size={22}
-                  color={faceStatus?.da_dang_ky ? COLORS.safe : COLORS.caution}
-                />
-                <Text style={styles.bentoLabel}>FACE ID 128D</Text>
+              <View style={styles.cabinTile}>
+                <View style={styles.tileIcon}>
+                  <Ionicons
+                    name={faceStatus?.da_dang_ky ? "checkmark-circle-outline" : "alert-circle-outline"}
+                    size={22}
+                    color={faceStatus?.da_dang_ky ? COLORS.safe : COLORS.caution}
+                  />
+                </View>
+                <Text style={styles.bentoLabel}>Khuôn mặt</Text>
                 <Text style={styles.bentoBig}>
                   {faceStatus?.da_dang_ky ? "Đã xác thực" : "Chưa có"}
                 </Text>
-                <Text style={styles.bentoSub}>
+                <Text style={[styles.bentoSub, TABULAR_NUMS]}>
                   {faceStatus?.da_dang_ky
                     ? `${faceStatus.so_mau} mẫu trên Supabase`
                     : "Liên hệ Quản lý đăng ký"}
@@ -428,13 +451,26 @@ export default function DashboardScreen() {
         onClose={() => setNotiSheet(false)}
       >
         {notifications.length === 0 ? (
-          <Text style={styles.emptySheet}>Chưa có thông báo nào.</Text>
+          <View style={styles.emptySheet}>
+            <Ionicons name="notifications-outline" size={30} color={COLORS.textMuted} />
+            <Text style={styles.notiTime}>Chưa có thông báo nào.</Text>
+          </View>
         ) : (
           <View style={{ gap: 10 }}>
             {notifications.map((n, idx) => (
-              <View key={String(n.id || idx)} style={styles.notiItem}>
-                <Text style={styles.notiText}>{n.noi_dung}</Text>
-                <Text style={styles.notiTime}>{n.thoi_gian || n.created_at || ""}</Text>
+              <View key={String(n.id || idx)} style={[styles.notiItem, !n.da_doc && styles.notiUnread]}>
+                <Ionicons
+                  name={n.da_doc ? "checkmark-circle-outline" : "notifications-outline"}
+                  size={20}
+                  color={n.da_doc ? COLORS.safe : COLORS.info}
+                />
+                <View style={styles.notiMessage}>
+                  <Text style={[styles.notiStatus, n.da_doc && styles.notiRead]}>
+                    {n.da_doc ? "Đã đọc" : "Chưa đọc"}
+                  </Text>
+                  <Text style={styles.notiText}>{n.noi_dung}</Text>
+                  <Text style={styles.notiTime}>{n.thoi_gian || n.created_at || ""}</Text>
+                </View>
               </View>
             ))}
           </View>
@@ -448,23 +484,28 @@ export default function DashboardScreen() {
         subtitle="Chỉ thao tác khi xe đã dừng hẳn ở vị trí an toàn."
         onClose={() => setSosSheet(false)}
       >
+        <Text style={styles.fieldLabel}>Tiêu đề sự cố</Text>
         <TextInput
           style={styles.input}
+          accessibilityLabel="Tiêu đề sự cố"
           placeholder="Tiêu đề sự cố (vd: Hỏng lốp, lỗi camera...)"
           placeholderTextColor={COLORS.textMuted}
           value={sosTitle}
           onChangeText={setSosTitle}
         />
+        <Text style={[styles.fieldLabel, styles.sosMessageLabel]}>Nội dung sự cố</Text>
         <TextInput
-          style={[styles.input, { minHeight: 86, marginTop: 10 }]}
+          style={[styles.input, styles.sosMessage]}
+          accessibilityLabel="Nội dung sự cố"
           placeholder="Mô tả chi tiết tình huống..."
           placeholderTextColor={COLORS.textMuted}
           multiline
           value={sosContent}
           onChangeText={setSosContent}
         />
-        <TouchableOpacity style={styles.sosSubmitBtn} onPress={handleSubmitSos}>
-          <Text style={styles.aiCamBtnText}>GỬI BÁO CÁO SỰ CỐ</Text>
+        <TouchableOpacity style={styles.sosSubmitBtn} onPress={handleSubmitSos} accessibilityRole="button">
+          <Ionicons name="send-outline" size={18} color={COLORS.textPrimary} />
+          <Text style={styles.aiCamBtnText}>Gửi báo cáo sự cố</Text>
         </TouchableOpacity>
       </BottomSheet>
     </View>
@@ -485,8 +526,13 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bgCanvas },
   container: { flex: 1 },
   content: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 36 },
+  cabinContent: { alignSelf: "center", width: "100%", maxWidth: 680, paddingHorizontal: 16, paddingTop: 20 },
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 18 },
+  cabinHeader: { flexDirection: "column", alignItems: "stretch", gap: 14 },
+  headerIdentity: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   greeting: { color: COLORS.textPrimary, fontSize: 21, fontWeight: "800", letterSpacing: -0.3 },
+  cabinTitle: { color: COLORS.textPrimary, ...TYPOGRAPHY.pageTitle },
+  cabinGreeting: { color: COLORS.textSecondary, fontSize: 16, lineHeight: 24, marginTop: 2 },
   rolePill: {
     flexDirection: "row",
     alignItems: "center",
@@ -500,43 +546,49 @@ const styles = StyleSheet.create({
   },
   roleDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.primary },
   rolePillText: { color: COLORS.primary, fontSize: 11.5, fontWeight: "700" },
-  headerActions: { flexDirection: "row", gap: 10 },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+  headerActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  headerButton: {
+    flexGrow: 1,
+    flexBasis: 128,
+    minHeight: 52,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADIUS.button,
     backgroundColor: COLORS.surfaceCard,
     borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
+    borderColor: COLORS.borderElevated,
+    flexDirection: "row",
+    gap: 8,
     justifyContent: "center",
     alignItems: "center",
   },
+  headerButtonText: { color: COLORS.textPrimary, fontSize: 14, lineHeight: 20, fontWeight: "700", flexShrink: 1 },
+  sosButton: { backgroundColor: COLORS.cautionTint, borderColor: COLORS.caution },
+  sosButtonText: { color: COLORS.caution },
   badgeDot: {
-    position: "absolute",
-    top: 4,
-    right: 4,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: COLORS.danger,
+    minWidth: 20,
+    minHeight: 20,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.dangerDark,
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 3,
+    paddingHorizontal: 4,
   },
-  badgeDotText: { color: "#fff", fontSize: 9, fontWeight: "800" },
+  badgeDotText: { ...TABULAR_NUMS, color: COLORS.textPrimary, fontSize: 12, lineHeight: 18, fontWeight: "800" },
   heroTripCard: {
     backgroundColor: COLORS.surfaceElevated,
     borderRadius: RADIUS.card,
     borderWidth: 1,
-    borderColor: "rgba(16,185,129,0.45)",
-    padding: 18,
+    borderColor: COLORS.borderElevated,
+    borderStartWidth: 3,
+    borderStartColor: COLORS.safe,
+    padding: 16,
   },
-  liveTag: { flexDirection: "row", alignItems: "center", gap: 6 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.safe },
-  liveTagText: { color: COLORS.safe, fontSize: 11.5, fontWeight: "800" },
-  plateMini: { color: COLORS.textPrimary, fontSize: 12.5, fontWeight: "800" },
-  heroRoute: { color: COLORS.textPrimary, fontSize: 19, fontWeight: "800", marginTop: 8 },
-  heroMeta: { color: COLORS.textSecondary, fontSize: 12.5, marginTop: 4 },
+  liveTag: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
+  liveTagText: { ...TABULAR_NUMS, color: COLORS.safe, fontSize: 14, lineHeight: 20, fontWeight: "700", flexShrink: 1 },
+  plateMini: { color: COLORS.textPrimary, fontSize: 14, lineHeight: 20, fontWeight: "700" },
+  heroRoute: { color: COLORS.textPrimary, fontSize: 22, lineHeight: 30, fontWeight: "800", marginTop: 8 },
+  heroMeta: { ...TABULAR_NUMS, color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, marginTop: 4 },
   card: {
     backgroundColor: COLORS.surfaceCard,
     borderRadius: RADIUS.card,
@@ -544,14 +596,34 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderSubtle,
     padding: 18,
   },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  cabinCardHeader: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
   sectionLabel: { color: COLORS.textSecondary, fontSize: 11, fontWeight: "800", letterSpacing: 0.8 },
-  statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill },
-  statusPillText: { color: "#fff", fontSize: 10.5, fontWeight: "800" },
-  camBody: { color: COLORS.textPrimary, fontSize: 13.5, marginTop: 10, lineHeight: 20 },
+  cameraCard: {
+    backgroundColor: COLORS.surfaceCard,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: COLORS.borderElevated,
+    padding: 16,
+  },
+  cameraOffline: { borderColor: COLORS.danger },
+  cameraDegraded: { borderColor: COLORS.caution },
+  cameraHealthy: { borderColor: COLORS.safe },
+  cameraHeading: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 },
+  cameraTitle: { color: COLORS.textPrimary, fontSize: 18, lineHeight: 26, fontWeight: "700", flexShrink: 1 },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+  },
+  statusPillText: { color: COLORS.textPrimary, fontSize: 12, lineHeight: 18, fontWeight: "800", flexShrink: 1 },
+  camBody: { ...TABULAR_NUMS, color: COLORS.textSecondary, fontSize: 14, marginTop: 10, lineHeight: 20 },
   aiCamBtn: {
     marginTop: 14,
-    height: 48,
+    minHeight: 48,
+    padding: 12,
     borderRadius: RADIUS.button,
     backgroundColor: COLORS.primaryDark,
     flexDirection: "row",
@@ -559,7 +631,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  aiCamBtnText: { color: "#fff", fontSize: 13.5, fontWeight: "700" },
+  aiCamBtnText: { color: COLORS.textPrimary, fontSize: 14, lineHeight: 20, fontWeight: "700", textAlign: "center", flexShrink: 1 },
   bentoGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   bentoCard: {
     width: "48%",
@@ -569,8 +641,26 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderSubtle,
     padding: 16,
   },
-  bentoLabel: { color: COLORS.textMuted, fontSize: 10.5, fontWeight: "800", marginTop: 10, letterSpacing: 0.6 },
-  bentoBig: { color: COLORS.textPrimary, fontSize: 18, fontWeight: "800", marginTop: 4 },
+  cabinTile: {
+    flexGrow: 1,
+    flexBasis: 136,
+    minWidth: 0,
+    backgroundColor: COLORS.surfaceCard,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    padding: 14,
+  },
+  tileIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.input,
+    backgroundColor: COLORS.surfaceElevated,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bentoLabel: { color: COLORS.textMuted, fontSize: 14, lineHeight: 20, fontWeight: "700", marginTop: 8 },
+  bentoBig: { color: COLORS.textPrimary, fontSize: 18, lineHeight: 26, fontWeight: "800", marginTop: 2 },
   bentoSub: { color: COLORS.textSecondary, fontSize: 12, marginTop: 4, lineHeight: 17 },
   kpiValue: { fontSize: 30, fontWeight: "900", marginTop: 8 },
   priorityRow: {
@@ -584,6 +674,7 @@ const styles = StyleSheet.create({
   priorityName: { color: COLORS.textSecondary, fontSize: 13.5 },
   priorityVal: { color: COLORS.textPrimary, fontSize: 14, fontWeight: "800" },
   closeCamBtn: {
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -592,30 +683,45 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     backgroundColor: COLORS.surfaceElevated,
   },
-  emptySheet: { color: COLORS.textMuted, textAlign: "center", paddingVertical: 20 },
+  emptySheet: { alignItems: "center", gap: 6, padding: 18, backgroundColor: COLORS.bgCanvas, borderRadius: RADIUS.card },
   notiItem: {
-    backgroundColor: COLORS.surfaceCard,
-    borderRadius: 14,
-    padding: 13,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    backgroundColor: COLORS.bgCanvas,
+    borderRadius: RADIUS.input,
+    padding: 12,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
   },
-  notiText: { color: COLORS.textPrimary, fontSize: 13, lineHeight: 19 },
-  notiTime: { color: COLORS.textMuted, fontSize: 11, marginTop: 5 },
+  notiUnread: { borderStartWidth: 3, borderStartColor: COLORS.primary },
+  notiMessage: { flex: 1, minWidth: 0, gap: 4 },
+  notiStatus: { color: COLORS.info, fontSize: 12, lineHeight: 18, fontWeight: "700" },
+  notiRead: { color: COLORS.safe },
+  notiText: { color: COLORS.textPrimary, fontSize: 16, lineHeight: 24 },
+  notiTime: { ...TABULAR_NUMS, color: COLORS.textMuted, fontSize: 14, lineHeight: 20, marginTop: 5 },
+  fieldLabel: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, fontWeight: "700", marginBottom: 6 },
+  sosMessageLabel: { marginTop: 12 },
+  sosMessage: { minHeight: 96, textAlignVertical: "top" },
   input: {
-    backgroundColor: COLORS.bgCanvas,
+    backgroundColor: COLORS.surfaceElevated,
     color: COLORS.textPrimary,
     borderRadius: RADIUS.input,
     borderWidth: 1,
-    borderColor: COLORS.borderElevated,
+    borderColor: COLORS.borderControl,
+    minHeight: 48,
     padding: 14,
-    textAlignVertical: "top",
+    fontSize: 16,
+    lineHeight: 24,
   },
   sosSubmitBtn: {
     marginTop: 14,
-    height: 52,
+    minHeight: 52,
+    padding: 12,
     borderRadius: RADIUS.button,
     backgroundColor: COLORS.cautionDark,
+    flexDirection: "row",
+    gap: 8,
     justifyContent: "center",
     alignItems: "center",
   },

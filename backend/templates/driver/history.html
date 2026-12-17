@@ -2,70 +2,58 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="theme-color" content="#14211B">
+    <meta name="theme-color" content="#090D16">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lịch sử chạy · Sleep Alert</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}">
     <script src="{{ url_for('static', filename='js/sleep-alert-theme.js') }}"></script>
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <script src="/static/js/ui-kit.js"></script>
 </head>
 
-<body class="sa-workspace sa-driver-page bg-slate-950 text-white min-h-screen">
+<body class="ds-body sa-workspace sa-driver-page sa-driver-history">
 
-<div class="max-w-md mx-auto px-4 py-5">
+<main class="sa-driver-journey">
+    <header class="sa-page-heading sa-journey-heading">
+        <div>
+            <h1>Lịch sử chạy</h1>
+            <p>Các phiên lái xe đã được ghi nhận</p>
+        </div>
+        <span class="material-icons-round sa-journey-emblem" aria-hidden="true">history</span>
+    </header>
 
-    <!-- HEADER -->
-    <div class="mb-5">
+    <dl class="sa-journey-summary">
+        <div class="ds-card">
+            <dt><span class="material-icons-round" aria-hidden="true">route</span>Tổng phiên</dt>
+            <dd id="totalCount" class="tabular-nums">0</dd>
+        </div>
+        <div class="ds-card sa-journey-summary-running">
+            <dt><span class="material-icons-round" aria-hidden="true">directions_car</span>Đang lái</dt>
+            <dd id="runningCount" class="tabular-nums">0</dd>
+        </div>
+        <div class="ds-card">
+            <dt><span class="material-icons-round" aria-hidden="true">check_circle</span>Đã xong</dt>
+            <dd id="doneCount" class="tabular-nums">0</dd>
+        </div>
+    </dl>
 
-        <div class="sa-page-heading flex items-start justify-between gap-3">
-            <div>
-                <h1 class="text-3xl font-black tracking-tight">Lịch sử chạy</h1>
-                <p class="text-slate-400 text-sm mt-1">
-                    Các phiên lái xe đã được ghi nhận
-                </p>
+    <section class="sa-journey-history">
+        <div class="sa-journey-card-head">
+            <h2>Phiên lái</h2>
+            <div class="sa-journey-filter">
+                <label for="statusFilter">Trạng thái</label>
+                <select id="statusFilter" onchange="filterHistory()" class="ds-select">
+                    <option value="">Tất cả phiên lái</option>
+                    <option value="DANG_LAI">Đang lái</option>
+                    <option value="TAM_MAT_DAU">Tạm mất dấu</option>
+                    <option value="DA_KET_THUC">Đã kết thúc</option>
+                </select>
             </div>
-
-            <div class="w-12 h-12 rounded-2xl bg-cyan-600/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                <span class="material-icons-round">route</span>
-            </div>
         </div>
-    </div>
-
-    <!-- SUMMARY -->
-    <div class="grid grid-cols-3 gap-3 mb-5">
-        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 text-center">
-            <p class="text-xs text-slate-400">Tổng phiên</p>
-            <h2 id="totalCount" class="text-2xl font-black mt-1">0</h2>
-        </div>
-
-        <div class="rounded-2xl bg-green-600/10 border border-green-500/30 p-4 text-center">
-            <p class="text-xs text-green-300">Đang lái</p>
-            <h2 id="runningCount" class="text-2xl font-black mt-1 text-green-300">0</h2>
-        </div>
-
-        <div class="rounded-2xl bg-slate-800/80 border border-slate-700 p-4 text-center">
-            <p class="text-xs text-slate-400">Đã xong</p>
-            <h2 id="doneCount" class="text-2xl font-black mt-1 text-slate-200">0</h2>
-        </div>
-    </div>
-
-    <!-- FILTER -->
-    <div class="mb-5">
-        <select id="statusFilter"
-                onchange="filterHistory()"
-                class="w-full p-4 rounded-2xl bg-slate-900 border border-slate-800 outline-none focus:border-cyan-500">
-            <option value="">Tất cả phiên lái</option>
-            <option value="DANG_LAI">Đang lái</option>
-            <option value="TAM_MAT_DAU">Tạm mất dấu</option>
-            <option value="DA_KET_THUC">Đã kết thúc</option>
-        </select>
-    </div>
-
-    <!-- LIST -->
-    <div id="list" class="space-y-3"></div>
-
-</div>
+        <div id="list" class="sa-journey-history-list"></div>
+    </section>
+</main>
 
 
 {% include 'shared/driver_navigation.html' %}
@@ -132,7 +120,7 @@ async function loadHistory() {
     const box = document.getElementById("list");
 
     box.innerHTML = `
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 text-slate-400">
+        <div class="ds-card sa-journey-empty">
             Đang tải dữ liệu...
         </div>
     `;
@@ -147,7 +135,7 @@ async function loadHistory() {
 
     } catch (error) {
         box.innerHTML = `
-            <div class="bg-red-600/10 border border-red-500/30 rounded-3xl p-5 text-red-300">
+            <div class="ds-card sa-journey-empty sa-journey-history-error">
                 Không thể tải lịch sử chạy.
             </div>
         `;
@@ -160,12 +148,12 @@ function renderHistory(rows) {
 
     if (!rows || rows.length === 0) {
         box.innerHTML = `
-            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 text-center">
-                <div class="w-14 h-14 mx-auto rounded-2xl bg-cyan-600/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mb-3">
-                    <span class="material-icons-round text-3xl">route</span>
+            <div class="ds-card sa-journey-empty">
+                <div class="sa-journey-emblem">
+                    <span class="material-icons-round">route</span>
                 </div>
-                <h2 class="font-bold text-lg">Chưa có phiên lái</h2>
-                <p class="text-slate-400 text-sm mt-1">
+                <h2>Chưa có phiên lái</h2>
+                <p>
                     Khi tài xế bắt đầu chạy, hệ thống sẽ ghi nhận tại đây.
                 </p>
             </div>
@@ -177,43 +165,43 @@ function renderHistory(rows) {
         const style = statusStyle(item.trang_thai);
 
         box.innerHTML += `
-            <div class="history-card rounded-3xl p-5 border ${style.card} shadow-lg"
+            <div class="history-card ds-card ${style.card}"
                  data-status="${UI.escHtml(item.trang_thai || "")}">
-                <div class="flex justify-between items-start gap-3 mb-4">
-                    <div class="flex items-center gap-3">
-                        <div class="w-12 h-12 rounded-2xl bg-slate-950/40 border border-slate-700 flex items-center justify-center">
+                <div class="sa-journey-card-head">
+                    <div class="sa-journey-history-title">
+                        <div class="sa-journey-emblem">
                             <span class="material-icons-round">${style.icon}</span>
                         </div>
 
                         <div>
-                            <h2 class="font-black text-lg">${UI.escHtml(item.bien_so || "Chưa có xe")}</h2>
-                            <p class="text-sm text-slate-400">${UI.escHtml(item.tuyen_duong || "Chưa có tuyến")}</p>
+                            <h2 class="tabular-nums">${UI.escHtml(item.bien_so || "Chưa có xe")}</h2>
+                            <p class="sa-journey-meta">${UI.escHtml(item.tuyen_duong || "Chưa có tuyến")}</p>
                         </div>
                     </div>
 
-                    <span class="px-3 py-1 rounded-full text-xs font-bold ${style.badge}">
+                    <span class="ds-badge sa-journey-history-badge ${style.badge}">
                         ${UI.escHtml(style.text)}
                     </span>
                 </div>
 
-                <div class="space-y-3">
-                    <div class="bg-slate-950/40 border border-slate-800 rounded-2xl p-4">
-                        <p class="text-xs text-slate-400 uppercase font-bold">Bắt đầu</p>
-                        <p class="font-bold mt-1">${item.bat_dau || "N/A"}</p>
+                <div class="sa-journey-history-details">
+                    <div>
+                        <p class="sa-journey-meta">Bắt đầu</p>
+                        <p class="tabular-nums">${item.bat_dau || "N/A"}</p>
                     </div>
 
-                    <div class="bg-slate-950/40 border border-slate-800 rounded-2xl p-4">
-                        <p class="text-xs text-slate-400 uppercase font-bold">Kết thúc</p>
-                        <p class="font-bold mt-1">${item.ket_thuc || "Chưa kết thúc"}</p>
+                    <div>
+                        <p class="sa-journey-meta">Kết thúc</p>
+                        <p class="tabular-nums">${item.ket_thuc || "Chưa kết thúc"}</p>
                     </div>
 
-                    <div class="bg-slate-950/40 border border-slate-800 rounded-2xl p-4 flex justify-between items-center">
+                    <div class="sa-journey-history-duration">
                         <div>
-                            <p class="text-xs text-slate-400 uppercase font-bold">Thời lượng</p>
-                            <p class="font-bold mt-1">${formatMinutes(item.tong_phut)}</p>
+                            <p class="sa-journey-meta">Thời lượng</p>
+                            <p class="tabular-nums">${formatMinutes(item.tong_phut)}</p>
                         </div>
 
-                        <span class="material-icons-round text-slate-500">timer</span>
+                        <span class="material-icons-round">timer</span>
                     </div>
                 </div>
             </div>

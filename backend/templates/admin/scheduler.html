@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="theme-color" content="#14211B">
+    <meta name="theme-color" content="#090D16">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quản lý lịch chạy · Sleep Alert</title>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -11,145 +11,107 @@
     <script src="{{ url_for('static', filename='js/ui-kit.js') }}"></script>
 </head>
 
-<body class="ds-body sa-workspace bg-slate-950 text-white min-h-screen">
+<body class="ds-body sa-workspace">
 
 <div class="ds-shell">
     {% include 'shared/admin_navigation.html' %}
     <div class="sa-admin-content">
 
-<main class="max-w-7xl mx-auto p-6">
+<main class="sa-admin-page sa-admin-page--scheduler">
+    <header class="sa-admin-heading">
+        <div>
+            <h1>Quản lý lịch chạy</h1>
+            <p>Tạo, cập nhật và hủy lịch chạy cho tài xế</p>
+        </div>
+    </header>
 
-    <div class="sa-page-heading mb-6">
-        <h1 class="text-3xl font-black">Quản lý lịch chạy</h1>
-        <p class="text-slate-400 mt-1">Tạo, cập nhật và hủy lịch chạy cho tài xế</p>
-    </div>
+    <dl class="sa-admin-metrics sa-admin-metrics--six" aria-label="Số liệu chính">
+        <div class="sa-admin-metric sa-admin-metric--info">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v15H4zM4 10h16M8 3v5m8-5v5m-7 7h6"/></svg><span>Tổng lịch</span></dt>
+            <dd id="totalSchedules" class="tabular-nums">0</dd>
+        </div>
+        <div class="sa-admin-metric sa-admin-metric--info">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2"/></svg><span>Sắp chạy</span></dt>
+            <dd id="upcomingSchedules" class="tabular-nums">0</dd>
+        </div>
+        <div class="sa-admin-metric sa-admin-metric--safe">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-13 0 2.5 2.5L16 9"/></svg><span>Đang diễn ra</span></dt>
+            <dd id="runningSchedules" class="tabular-nums">0</dd>
+        </div>
+        <div class="sa-admin-metric sa-admin-metric--caution">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM10 9v6m4-6v6"/></svg><span>Tạm ngưng</span></dt>
+            <dd id="pausedSchedules" class="tabular-nums">0</dd>
+        </div>
+        <div class="sa-admin-metric sa-admin-metric--safe">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-13 0 2.5 2.5L16 9"/></svg><span>Hoàn thành</span></dt>
+            <dd id="completedSchedules" class="tabular-nums">0</dd>
+        </div>
+        <div class="sa-admin-metric sa-admin-metric--danger">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9 9l6 6m0-6-6 6"/></svg><span>Đã hủy</span></dt>
+            <dd id="cancelSchedules" class="tabular-nums">0</dd>
+        </div>
+    </dl>
 
-<div class="sa-metrics grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
-
-    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-        <p class="text-slate-400 text-sm">📅 Tổng lịch</p>
-
-        <h2
-            id="totalSchedules"
-            class="text-4xl font-black mt-2">
-            0
-        </h2>
-    </div>
-
-    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-        <p class="text-slate-400 text-sm">🟦 Sắp chạy</p>
-
-        <h2
-            id="upcomingSchedules"
-            class="text-4xl font-black mt-2 text-cyan-400">
-            0
-        </h2>
-    </div>
-
-    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-        <p class="text-slate-400 text-sm">🟢 Đang diễn ra</p>
-
-        <h2
-            id="runningSchedules"
-            class="text-4xl font-black mt-2 text-green-400">
-            0
-        </h2>
-    </div>
-
-    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-        <p class="text-slate-400 text-sm">🟡 Tạm ngưng</p>
-
-        <h2
-            id="pausedSchedules"
-            class="text-4xl font-black mt-2 text-yellow-400">
-            0
-        </h2>
-    </div>
-
-    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-        <p class="text-slate-400 text-sm">✅ Hoàn thành</p>
-
-        <h2
-            id="completedSchedules"
-            class="text-4xl font-black mt-2 text-slate-300">
-            0
-        </h2>
-    </div>
-
-    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-        <p class="text-slate-400 text-sm">🔴 Đã hủy</p>
-
-        <h2
-            id="cancelSchedules"
-            class="text-4xl font-black mt-2 text-red-400">
-            0
-        </h2>
-    </div>
-
-</div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-        <!-- FORM -->
-        <section class="bg-slate-900 border border-slate-800 rounded-3xl p-5 h-fit shadow-xl">
-            <div class="mb-5">
-                <h2 class="text-xl font-bold">Tạo lịch chạy</h2>
-                <p class="text-sm text-slate-400 mt-1">Phân công tài xế, xe và tuyến đường</p>
+    <div class="sa-admin-schedule">
+        <section class="sa-admin-panel sa-admin-schedule-form">
+            <div class="sa-admin-panel__head">
+                <h2>Tạo lịch chạy</h2>
+                <p class="sa-admin-caption">Phân công tài xế, xe và tuyến đường</p>
             </div>
 
-            <div class="space-y-4">
+            <div class="sa-admin-form">
                 <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase">Tài xế</label>
+                    <label class="ds-field__label" for="tai_xe_id">Tài xế</label>
                     <select id="tai_xe_id"
-                        class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"></select>
+                        class="ds-input"></select>
                 </div>
 
                 <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase">Xe</label>
+                    <label class="ds-field__label" for="xe_id">Xe</label>
                     <select id="xe_id"
-                        class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"></select>
+                        class="ds-input"></select>
                 </div>
 
                 <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase">Tuyến đường</label>
+                    <label class="ds-field__label" for="tuyen_duong">Tuyến đường</label>
                     <input id="tuyen_duong"
-                        class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"
+                        class="ds-input"
                         placeholder="VD: Đà Nẵng - Huế">
                 </div>
 
                 <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase">Giờ bắt đầu</label>
+                    <label class="ds-field__label" for="gio_bat_dau">Giờ bắt đầu</label>
                     <input id="gio_bat_dau" type="datetime-local"
-                        class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500">
+                        class="ds-input">
                 </div>
 
                 <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase">Giờ kết thúc dự kiến</label>
+                    <label class="ds-field__label" for="gio_ket_thuc">Giờ kết thúc dự kiến</label>
                     <input id="gio_ket_thuc" type="datetime-local"
-                        class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500">
+                        class="ds-input">
                 </div>
 
                 <button id="createBtn" onclick="createSchedule()"
-                    class="w-full bg-blue-600 hover:bg-blue-700 active:scale-[0.99] transition p-3 rounded-xl font-bold">
+                    class="ds-btn ds-btn--primary">
                     Tạo lịch chạy
                 </button>
             </div>
         </section>
 
-        <!-- LIST -->
-        <section class="lg:col-span-2">
-            <div class="mb-4">
-                <input id="searchSchedule"
-                    onkeyup="filterSchedules()"
-                    placeholder="🔍 Tìm tuyến đường, tài xế, biển số..."
-                    class="w-full p-4 rounded-2xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+        <section class="sa-admin-schedule-list">
+            <div class="sa-admin-filter">
+                <div>
+                    <label class="ds-field__label" for="searchSchedule">Tìm lịch chạy</label>
+                    <div class="sa-admin-search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.5 4.5L21 21"/></svg>
+                        <input id="searchSchedule" onkeyup="filterSchedules()" placeholder="Tuyến đường, tài xế hoặc biển số" class="ds-input" aria-describedby="search-schedule-hint">
+                    </div>
+                    <p id="search-schedule-hint" class="sa-admin-caption">Có thể tìm theo ngày (YYYY-MM-DD) hoặc trạng thái hiển thị trên thẻ.</p>
+                </div>
             </div>
-
-            <div id="schedules" class="sa-schedule-scroll space-y-4" role="region" aria-label="Danh sách lịch chạy" tabindex="0"></div>
+            <div id="schedules" class="sa-schedule-scroll sa-admin-records sa-admin-records--single" role="region" aria-label="Danh sách lịch chạy" tabindex="0"></div>
         </section>
-
     </div>
-
 </main>
 
 <script>

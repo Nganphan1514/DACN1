@@ -5,15 +5,15 @@ import {
   Modal,
   RefreshControl,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
-import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 import BottomSheet from "../components/BottomSheet";
 import SkeletonCard from "../components/SkeletonCard";
 import ToastBanner from "../components/ToastBanner";
@@ -94,7 +94,7 @@ export default function ViolationsScreen() {
     <View style={styles.container}>
       <ToastBanner toast={toast} onHide={() => setToast(null)} />
 
-      <Text style={styles.header}>An toàn & Khiếu nại</Text>
+      <Text style={styles.header} accessibilityRole="header">An toàn & Khiếu nại</Text>
 
       {/* SEGMENTED CONTROL */}
       <View style={styles.segmented}>
@@ -107,6 +107,8 @@ export default function ViolationsScreen() {
             key={t.k}
             style={[styles.segBtn, tab === t.k && styles.segBtnActive]}
             onPress={() => setTab(t.k)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === t.k }}
           >
             <Text style={[styles.segText, tab === t.k && { color: "#fff" }]}>{t.l}</Text>
           </TouchableOpacity>
@@ -156,8 +158,9 @@ export default function ViolationsScreen() {
               return (
                 <View style={styles.card}>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.cardTitle}>{item.loai_vi_pham} • #{item.id}</Text>
+                    <Text style={styles.cardTitle}>{item.loai_vi_pham} · #{item.id}</Text>
                     <View style={styles.badge}>
+                      <Ionicons name="alert-circle-outline" size={16} color={COLORS.caution} />
                       <Text style={styles.badgeText}>{item.trang_thai}</Text>
                     </View>
                   </View>
@@ -168,9 +171,17 @@ export default function ViolationsScreen() {
                   </View>
 
                   {item.image_url ? (
-                    <TouchableOpacity onPress={() => setZoomImageUrl(item.image_url)}>
+                    <TouchableOpacity
+                      style={styles.evidence}
+                      onPress={() => setZoomImageUrl(item.image_url)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Phóng to ảnh bằng chứng"
+                    >
                       <Image source={{ uri: item.image_url }} style={styles.thumb} />
-                      <Text style={styles.zoomHint}>Chạm vào ảnh để phóng to bằng chứng</Text>
+                      <View style={styles.evidenceCaption}>
+                        <Ionicons name="expand-outline" size={18} color={COLORS.info} />
+                        <Text style={styles.zoomHint}>Phóng to ảnh bằng chứng</Text>
+                      </View>
                     </TouchableOpacity>
                   ) : null}
 
@@ -197,6 +208,7 @@ export default function ViolationsScreen() {
                   <View style={styles.rowBetween}>
                     <Text style={styles.cardTitle}>Khiếu nại #{item.id} (VP #{item.vi_pham_id})</Text>
                     <View style={styles.badge}>
+                      <Ionicons name="document-text-outline" size={16} color={COLORS.caution} />
                       <Text style={styles.badgeText}>{st}</Text>
                     </View>
                   </View>
@@ -211,7 +223,10 @@ export default function ViolationsScreen() {
                   </View>
 
                   <View style={styles.quoteBox}>
-                    <Text style={styles.quoteLabel}>🔒 Nội dung giải trình gốc (bất biến):</Text>
+                    <View style={styles.quoteHeading}>
+                      <Ionicons name="lock-closed-outline" size={16} color={COLORS.textMuted} />
+                      <Text style={styles.quoteLabel}>Nội dung giải trình gốc (bất biến)</Text>
+                    </View>
                     <Text style={styles.quoteText}>{item.noi_dung_giai_trinh}</Text>
                   </View>
 
@@ -228,8 +243,11 @@ export default function ViolationsScreen() {
             return (
               <View style={styles.card}>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.cardTitle}>{item.loai_canh_bao || "CANH_BAO"}</Text>
-                  <Text style={[styles.riskTag, TABULAR_NUMS]}>Risk {risk}/10</Text>
+                  <View style={styles.alertHeading}>
+                    <Ionicons name="warning-outline" size={20} color={COLORS.caution} />
+                    <Text style={styles.cardTitle}>{item.loai_canh_bao || "CANH_BAO"}</Text>
+                  </View>
+                  <Text style={[styles.riskTag, TABULAR_NUMS]}>Rủi ro {risk}/10</Text>
                 </View>
                 <View style={styles.progressTrack}>
                   <View
@@ -256,28 +274,45 @@ export default function ViolationsScreen() {
       <BottomSheet
         visible={appealSheet}
         title={`Gửi khiếu nại Vi phạm #${selectedViolation?.id || ""}`}
-        subtitle="🔒 Nội dung giải trình gốc được lưu bất biến trong hệ thống làm căn cứ để Quản lý xem xét."
+        subtitle="Nội dung giải trình gốc được lưu bất biến trong hệ thống làm căn cứ để Quản lý xem xét."
         onClose={() => setAppealSheet(false)}
       >
+        <Text style={styles.fieldLabel}>Nội dung giải trình</Text>
         <TextInput
           style={styles.input}
+          accessibilityLabel="Nội dung giải trình"
           placeholder="Trình bày rõ bối cảnh và lý do giải trình..."
           placeholderTextColor={COLORS.textMuted}
           multiline
           value={explanation}
           onChangeText={setExplanation}
         />
-        <TouchableOpacity style={styles.submitBtn} onPress={submitAppeal}>
-          <Text style={styles.btnText}>GỬI KHIẾU NẠI CHÍNH THỨC</Text>
+        <TouchableOpacity style={styles.submitBtn} onPress={submitAppeal} accessibilityRole="button">
+          <Ionicons name="send-outline" size={18} color={COLORS.textPrimary} />
+          <Text style={styles.btnText}>Gửi khiếu nại chính thức</Text>
         </TouchableOpacity>
       </BottomSheet>
 
       {/* LIGHTBOX ZOOM ANH BANG CHUNG */}
       <Modal visible={Boolean(zoomImageUrl)} transparent animationType="fade" onRequestClose={() => setZoomImageUrl(null)}>
-        <TouchableOpacity style={styles.lightbox} activeOpacity={1} onPress={() => setZoomImageUrl(null)}>
-          {zoomImageUrl && <Image source={{ uri: zoomImageUrl }} style={styles.zoomImg} resizeMode="contain" />}
-          <Text style={styles.zoomClose}>Chạm bất kỳ đâu để đóng</Text>
-        </TouchableOpacity>
+        <SafeAreaView style={styles.lightbox}>
+          <TouchableOpacity
+            style={styles.lightboxContent}
+            activeOpacity={1}
+            onPress={() => setZoomImageUrl(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Đóng ảnh bằng chứng"
+          >
+            <View style={styles.lightboxHeader}>
+              <Text style={styles.lightboxTitle}>Ảnh bằng chứng</Text>
+              <View style={styles.zoomClose}>
+                <Ionicons name="close" size={22} color={COLORS.textPrimary} />
+              </View>
+            </View>
+            {zoomImageUrl && <Image source={{ uri: zoomImageUrl }} style={styles.zoomImg} resizeMode="contain" />}
+            <Text style={styles.lightboxHint}>Chạm bất kỳ đâu để đóng</Text>
+          </TouchableOpacity>
+        </SafeAreaView>
       </Modal>
     </View>
   );
@@ -285,9 +320,11 @@ export default function ViolationsScreen() {
 
 function TimelineDot({ label, active, color = COLORS.primary }) {
   return (
-    <View style={{ alignItems: "center", gap: 4 }}>
-      <View style={[styles.tDot, { backgroundColor: active ? color : COLORS.surfaceElevated }]} />
-      <Text style={{ color: active ? COLORS.textPrimary : COLORS.textMuted, fontSize: 10, fontWeight: "700" }}>
+    <View style={styles.timelineStep} accessibilityLabel={`${label}, ${active ? "đã đạt mốc" : "chưa đạt mốc"}`}>
+      <View style={[styles.tDot, { borderColor: active ? color : COLORS.borderControl }]}>
+        <Ionicons name={active ? "checkmark" : "remove"} size={16} color={active ? color : COLORS.textMuted} />
+      </View>
+      <Text style={[styles.timelineLabel, active && styles.timelineLabelActive]}>
         {label}
       </Text>
     </View>
@@ -295,30 +332,31 @@ function TimelineDot({ label, active, color = COLORS.primary }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bgCanvas, paddingHorizontal: 18, paddingTop: 14 },
-  header: { color: COLORS.textPrimary, fontSize: 24, fontWeight: "800", marginBottom: 14 },
+  container: { flex: 1, backgroundColor: COLORS.bgCanvas, paddingHorizontal: 16, paddingTop: 20 },
+  header: { color: COLORS.textPrimary, ...TYPOGRAPHY.pageTitle, marginBottom: 14 },
   segmented: {
     flexDirection: "row",
     backgroundColor: COLORS.surfaceCard,
     borderRadius: RADIUS.button,
     padding: 4,
+    gap: 4,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
     marginBottom: 14,
   },
-  segBtn: { flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: "center" },
-  segBtnActive: { backgroundColor: COLORS.primary },
-  segText: { color: COLORS.textSecondary, fontSize: 11.5, fontWeight: "700" },
+  segBtn: { flex: 1, minWidth: 0, minHeight: 48, padding: 6, borderRadius: RADIUS.small, alignItems: "center", justifyContent: "center" },
+  segBtnActive: { backgroundColor: COLORS.primaryDark },
+  segText: { ...TABULAR_NUMS, color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, fontWeight: "700", textAlign: "center" },
   infoBanner: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     backgroundColor: COLORS.primaryTint,
-    borderRadius: 12,
+    borderRadius: RADIUS.input,
     padding: 12,
     marginBottom: 12,
   },
-  infoBannerText: { color: COLORS.textPrimary, fontSize: 12, flex: 1, lineHeight: 17 },
+  infoBannerText: { color: COLORS.textPrimary, fontSize: 14, flex: 1, lineHeight: 20 },
   card: {
     backgroundColor: COLORS.surfaceCard,
     borderRadius: RADIUS.card,
@@ -326,27 +364,48 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderSubtle,
     padding: 16,
   },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  cardTitle: { color: COLORS.textPrimary, fontSize: 15, fontWeight: "700", flex: 1 },
-  badge: { backgroundColor: COLORS.cautionTint, paddingHorizontal: 10, paddingVertical: 4, borderRadius: RADIUS.pill },
-  badgeText: { color: COLORS.caution, fontSize: 10.5, fontWeight: "800" },
+  rowBetween: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  cardTitle: { ...TABULAR_NUMS, color: COLORS.textPrimary, ...TYPOGRAPHY.cardTitle, flexShrink: 1 },
+  alertHeading: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: "100%" },
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    maxWidth: "100%",
+    backgroundColor: COLORS.cautionTint,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.pill,
+  },
+  badgeText: { color: COLORS.caution, fontSize: 12, lineHeight: 18, fontWeight: "800", flexShrink: 1 },
   quoteBox: {
     marginTop: 10,
     backgroundColor: COLORS.bgCanvas,
-    borderLeftWidth: 3,
-    borderLeftColor: COLORS.primary,
-    borderRadius: 10,
-    padding: 11,
+    borderStartWidth: 3,
+    borderStartColor: COLORS.primary,
+    borderRadius: RADIUS.input,
+    padding: 12,
   },
-  quoteLabel: { color: COLORS.textMuted, fontSize: 11, fontWeight: "700", marginBottom: 4 },
-  quoteText: { color: COLORS.textPrimary, fontSize: 13, lineHeight: 19 },
-  thumb: { width: "100%", height: 150, borderRadius: 12, marginTop: 10 },
-  zoomHint: { color: COLORS.primary, fontSize: 11, textAlign: "center", marginTop: 4 },
-  time: { color: COLORS.textMuted, fontSize: 11.5, marginTop: 8 },
-  meta: { color: COLORS.textSecondary, fontSize: 13, marginTop: 8, lineHeight: 18 },
+  quoteHeading: { flexDirection: "row", alignItems: "center", gap: 6 },
+  quoteLabel: { color: COLORS.textMuted, fontSize: 14, lineHeight: 20, fontWeight: "700", flexShrink: 1 },
+  quoteText: { color: COLORS.textPrimary, fontSize: 14, lineHeight: 20, marginTop: 4 },
+  evidence: {
+    marginTop: 12,
+    borderRadius: RADIUS.input,
+    overflow: "hidden",
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderElevated,
+  },
+  thumb: { width: "100%", height: 160 },
+  evidenceCaption: { minHeight: 48, padding: 10, flexDirection: "row", gap: 8, justifyContent: "center", alignItems: "center" },
+  zoomHint: { color: COLORS.info, fontSize: 14, lineHeight: 20, fontWeight: "700", flexShrink: 1 },
+  time: { ...TABULAR_NUMS, color: COLORS.textMuted, fontSize: 14, lineHeight: 20, marginTop: 8 },
+  meta: { color: COLORS.textSecondary, fontSize: 14, marginTop: 8, lineHeight: 20 },
   appealBtn: {
     marginTop: 12,
-    height: 46,
+    minHeight: 48,
+    padding: 10,
     borderRadius: RADIUS.button,
     backgroundColor: COLORS.cautionDark,
     flexDirection: "row",
@@ -354,13 +413,16 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  blockHint: { color: COLORS.textMuted, fontSize: 12, marginTop: 8, fontStyle: "italic" },
-  btnText: { color: "#fff", fontSize: 13, fontWeight: "700" },
-  timeline: { flexDirection: "row", alignItems: "center", marginTop: 12, paddingHorizontal: 10 },
-  tDot: { width: 14, height: 14, borderRadius: 7 },
-  tLine: { flex: 1, height: 2, backgroundColor: COLORS.borderElevated, marginHorizontal: 6, marginBottom: 14 },
-  decision: { fontSize: 13, fontWeight: "700", marginTop: 10 },
-  riskTag: { color: COLORS.caution, fontSize: 12, fontWeight: "800" },
+  blockHint: { color: COLORS.textMuted, fontSize: 14, lineHeight: 20, marginTop: 8 },
+  btnText: { color: COLORS.textPrimary, fontSize: 14, lineHeight: 20, fontWeight: "700", flexShrink: 1, textAlign: "center" },
+  timeline: { flexDirection: "row", alignItems: "flex-start", marginTop: 12, padding: 12, backgroundColor: COLORS.surfaceElevated, borderRadius: RADIUS.input },
+  timelineStep: { flex: 1, minWidth: 0, alignItems: "center", gap: 6 },
+  timelineLabel: { color: COLORS.textMuted, fontSize: 12, lineHeight: 18, fontWeight: "700", textAlign: "center" },
+  timelineLabelActive: { color: COLORS.textPrimary },
+  tDot: { width: 30, height: 30, borderRadius: RADIUS.pill, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  tLine: { width: "8%", height: 1, backgroundColor: COLORS.borderControl, marginTop: 15 },
+  decision: { fontSize: 14, lineHeight: 20, fontWeight: "700", marginTop: 10 },
+  riskTag: { color: COLORS.caution, fontSize: 14, lineHeight: 20, fontWeight: "800" },
   progressTrack: {
     height: 6,
     borderRadius: 3,
@@ -369,33 +431,52 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   progressFill: { height: 6, borderRadius: 3 },
-  emptyWrap: { alignItems: "center", marginTop: 64, gap: 10 },
-  emptyTitle: { color: COLORS.textSecondary, fontSize: 14, fontWeight: "600" },
+  emptyWrap: { alignItems: "center", gap: 10, padding: 24, backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.card, borderWidth: 1, borderColor: COLORS.borderSubtle },
+  emptyTitle: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center" },
+  fieldLabel: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, fontWeight: "700", marginBottom: 8 },
   input: {
-    backgroundColor: COLORS.bgCanvas,
+    backgroundColor: COLORS.surfaceElevated,
     color: COLORS.textPrimary,
     borderRadius: RADIUS.input,
     borderWidth: 1,
-    borderColor: COLORS.borderElevated,
+    borderColor: COLORS.borderControl,
     padding: 14,
     minHeight: 96,
+    fontSize: 16,
+    lineHeight: 24,
     textAlignVertical: "top",
   },
   submitBtn: {
     marginTop: 14,
-    height: 52,
+    minHeight: 52,
+    padding: 12,
     borderRadius: RADIUS.button,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.primaryDark,
+    flexDirection: "row",
+    gap: 8,
     justifyContent: "center",
     alignItems: "center",
   },
   lightbox: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.92)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 16,
   },
-  zoomImg: { width: "100%", height: "78%" },
-  zoomClose: { color: COLORS.textSecondary, fontSize: 12, marginTop: 14 },
+  lightboxContent: { flex: 1, gap: 12, padding: 16 },
+  lightboxHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+  },
+  lightboxTitle: { color: COLORS.textPrimary, fontSize: 18, lineHeight: 26, fontWeight: "700", flexShrink: 1 },
+  zoomImg: { width: "100%", flex: 1, minHeight: 0 },
+  zoomClose: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.button,
+    backgroundColor: COLORS.surfaceElevated,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  lightboxHint: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, textAlign: "center" },
 });

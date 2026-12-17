@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
-import { Animated, PanResponder, StyleSheet, Text, View } from "react-native";
+import { Animated, PanResponder, StyleSheet, View } from "react-native";
+import { Text } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, RADIUS } from "../theme/tokens";
 
@@ -60,9 +61,12 @@ export default function SlideToConfirm({
       ]}
       onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
     >
-      <Text style={styles.label} numberOfLines={1}>
-        {label}
-      </Text>
+      <View style={styles.guide} pointerEvents="none">
+        <Text style={styles.label} numberOfLines={2}>
+          {label}
+        </Text>
+        <Ionicons name="chevron-forward-circle-outline" size={20} color={COLORS.textMuted} />
+      </View>
       <Animated.View
         {...panResponder.current.panHandlers}
         style={[
@@ -70,7 +74,9 @@ export default function SlideToConfirm({
           { backgroundColor: disabled ? COLORS.textMuted : color, transform: [{ translateX }] },
         ]}
       >
-        <Ionicons name={icon} size={22} color="#fff" />
+        <View style={styles.thumbIcon} pointerEvents="none">
+          <Ionicons name={icon} size={18} color={COLORS.textPrimary} />
+        </View>
       </Animated.View>
     </View>
   );
@@ -78,7 +84,7 @@ export default function SlideToConfirm({
 
 const styles = StyleSheet.create({
   track: {
-    height: 56,
+    height: THUMB_SIZE + PADDING * 2,
     borderRadius: RADIUS.button,
     backgroundColor: COLORS.bgCanvas,
     borderWidth: 1,
@@ -86,19 +92,36 @@ const styles = StyleSheet.create({
     padding: PADDING,
     overflow: "hidden",
   },
-  label: {
+  guide: {
     position: "absolute",
-    left: 56,
-    right: 16,
+    left: THUMB_SIZE + PADDING * 2,
+    right: 10,
+    top: 0,
+    bottom: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  label: {
+    flex: 1,
     textAlign: "center",
-    color: COLORS.textSecondary,
-    fontSize: 13,
+    color: COLORS.textPrimary,
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: "700",
   },
   thumb: {
     width: THUMB_SIZE,
     height: THUMB_SIZE,
-    borderRadius: 11,
+    borderRadius: RADIUS.input,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  thumbIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.bgCanvas,
     justifyContent: "center",
     alignItems: "center",
   },

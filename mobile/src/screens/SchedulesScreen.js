@@ -4,15 +4,14 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
-import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 import BottomSheet from "../components/BottomSheet";
 import SlideToConfirm from "../components/SlideToConfirm";
 import SkeletonCard from "../components/SkeletonCard";
@@ -27,6 +26,7 @@ const QUICK_REASONS = [
   "Sức khỏe chưa đảm bảo an toàn",
   "Phương tiện có dấu hiệu bất thường",
 ];
+const FILTER_TOUCH_HEIGHT = 48;
 
 export default function SchedulesScreen() {
   const { user } = useAuth();
@@ -218,14 +218,36 @@ export default function SchedulesScreen() {
     return true;
   });
 
+  const activeTripCard = isDriver && activeTrip && (
+    <View style={styles.activeBanner}>
+      <View style={styles.activeHeading}>
+        <Ionicons name="navigate-outline" size={18} color={COLORS.safe} />
+        <Text style={styles.activeTag}>Chuyến đang chạy · #{activeTrip.id}</Text>
+      </View>
+      <Text style={styles.activeRoute}>{activeTrip.tuyen_duong || ""}</Text>
+      <Text style={styles.activePlate}>{activeTrip.bien_so || ""}</Text>
+      <SlideToConfirm
+        label="Trượt để Kết thúc chuyến an toàn"
+        color={COLORS.danger}
+        icon="flag"
+        onConfirm={() => handleCompleteTrip(activeTrip.id)}
+      />
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       <ToastBanner toast={toast} onHide={() => setToast(null)} />
 
-      <Text style={styles.header}>Lịch trình & Chuyến đi</Text>
+      <Text style={styles.header} accessibilityRole="header">Lịch trình & Chuyến đi</Text>
 
       {/* FILTER PILLS */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow} contentContainerStyle={{ gap: 8 }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterRow}
+        contentContainerStyle={styles.filterContent}
+      >
         {[
           { k: "ALL", l: `Tất cả (${items.length})` },
           { k: "ACTION", l: "Cần xử lý" },
@@ -236,33 +258,20 @@ export default function SchedulesScreen() {
             key={f.k}
             style={[styles.pill, filter === f.k && styles.pillActive]}
             onPress={() => setFilter(f.k)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: filter === f.k }}
           >
-            <Text style={[styles.pillText, filter === f.k && { color: "#fff" }]}>{f.l}</Text>
+            <Text style={[styles.pillText, filter === f.k && styles.pillTextActive]}>{f.l}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
 
-      {/* ACTIVE TRIP BANNER WITH SLIDE TO COMPLETE */}
-      {isDriver && activeTrip && (
-        <View style={styles.activeBanner}>
-          <Text style={styles.activeTag}>CHUYẾN ĐANG CHẠY • #{activeTrip.id} • {activeTrip.bien_so || ""}</Text>
-          <Text style={styles.activeRoute}>{activeTrip.tuyen_duong || ""}</Text>
-          <View style={{ marginTop: 10 }}>
-            <SlideToConfirm
-              label="Trượt để Kết thúc chuyến an toàn"
-              color={COLORS.danger}
-              icon="flag"
-              onConfirm={() => handleCompleteTrip(activeTrip.id)}
-            />
-          </View>
-        </View>
-      )}
-
       {loading ? (
-        <View style={{ gap: 12 }}>
+        <ScrollView contentContainerStyle={styles.list}>
+          {activeTripCard}
           <SkeletonCard height={140} />
           <SkeletonCard height={140} />
-        </View>
+        </ScrollView>
       ) : (
         <FlatList
           data={filtered}
@@ -270,7 +279,8 @@ export default function SchedulesScreen() {
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={loadSchedules} tintColor={COLORS.primary} />
           }
-          contentContainerStyle={{ gap: 14, paddingBottom: 32 }}
+          contentContainerStyle={styles.list}
+          ListHeaderComponent={activeTripCard || null}
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <Ionicons name="calendar-outline" size={44} color={COLORS.textMuted} />
@@ -294,6 +304,7 @@ export default function SchedulesScreen() {
                 <View style={styles.rowBetween}>
                   <Text style={styles.route}>{item.tuyen_duong || "Chưa rõ tuyến"}</Text>
                   <View style={styles.statusChip}>
+                    <Ionicons name="calendar-outline" size={14} color={COLORS.info} />
                     <Text style={styles.statusChipText}>{st}</Text>
                   </View>
                 </View>
@@ -316,7 +327,7 @@ export default function SchedulesScreen() {
                 {canConfirm && (
                   <View style={styles.btnRow}>
                     <TouchableOpacity
-                      style={[styles.actionBtn, { backgroundColor: COLORS.safe, flex: 1 }]}
+                      style={[styles.actionBtn, { backgroundColor: COLORS.safeDark, flex: 1 }]}
                       onPress={() => handleConfirm(item.id)}
                     >
                       <Text style={styles.btnText}>Xác nhận lịch</Text>
@@ -384,10 +395,15 @@ export default function SchedulesScreen() {
             {["DOI_THOI_GIAN", "DOI_XE", "HUY_LICH"].map((t) => (
               <TouchableOpacity
                 key={t}
-                style={[styles.quickChip, changeType === t && { backgroundColor: COLORS.primary }]}
+                style={[styles.quickChip, changeType === t && { backgroundColor: COLORS.primaryDark }]}
                 onPress={() => setChangeType(t)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: changeType === t }}
               >
-                <Text style={styles.quickChipText}>{t}</Text>
+                {changeType === t && <Ionicons name="checkmark" size={16} color={COLORS.textPrimary} />}
+                <Text style={styles.quickChipText}>
+                  {{ DOI_THOI_GIAN: "Đổi thời gian", DOI_XE: "Đổi xe", HUY_LICH: "Hủy lịch" }[t]}
+                </Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -401,8 +417,10 @@ export default function SchedulesScreen() {
           ))}
         </View>
 
+        <Text style={styles.fieldLabel}>Lý do chi tiết</Text>
         <TextInput
           style={styles.input}
+          accessibilityLabel="Lý do chi tiết"
           placeholder="Nhập lý do chi tiết (bắt buộc)..."
           placeholderTextColor={COLORS.textMuted}
           multiline
@@ -411,7 +429,7 @@ export default function SchedulesScreen() {
         />
 
         <TouchableOpacity style={styles.sheetPrimaryBtn} onPress={submitReasonSheet}>
-          <Text style={styles.btnText}>GỬI XÁC NHẬN</Text>
+          <Text style={styles.btnText}>Gửi xác nhận</Text>
         </TouchableOpacity>
       </BottomSheet>
 
@@ -428,16 +446,20 @@ export default function SchedulesScreen() {
             return (
               <View key={it.ma_hang_muc} style={styles.chkRow}>
                 <Text style={styles.chkName}>{it.ten_hang_muc}</Text>
-                <View style={{ flexDirection: "row", gap: 6 }}>
+                <View style={styles.checkOptions}>
                   <TouchableOpacity
-                    style={[styles.chkBtn, ok && { backgroundColor: COLORS.safe }]}
+                    style={[styles.chkBtn, ok && { backgroundColor: COLORS.safeDark }]}
                     onPress={() => setItemResult(it.ma_hang_muc, "DAT")}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: ok }}
                   >
                     <Text style={styles.chkBtnText}>✓ Đạt</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.chkBtn, !ok && { backgroundColor: COLORS.danger }]}
+                    style={[styles.chkBtn, it.ket_qua === "KHONG_DAT" && { backgroundColor: COLORS.dangerDark }]}
                     onPress={() => setItemResult(it.ma_hang_muc, "KHONG_DAT")}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: it.ket_qua === "KHONG_DAT" }}
                   >
                     <Text style={styles.chkBtnText}>✕ Lỗi</Text>
                   </TouchableOpacity>
@@ -447,8 +469,10 @@ export default function SchedulesScreen() {
           })}
         </View>
 
+        <Text style={styles.fieldLabel}>Ghi chú kiểm tra xe</Text>
         <TextInput
           style={styles.input}
+          accessibilityLabel="Ghi chú kiểm tra xe"
           placeholder="Ghi chú (bắt buộc nếu có mục Lỗi)..."
           placeholderTextColor={COLORS.textMuted}
           multiline
@@ -457,10 +481,10 @@ export default function SchedulesScreen() {
         />
 
         <TouchableOpacity
-          style={[styles.sheetPrimaryBtn, { backgroundColor: COLORS.safe }]}
+          style={[styles.sheetPrimaryBtn, { backgroundColor: COLORS.safeDark }]}
           onPress={submitChecklist}
         >
-          <Text style={styles.btnText}>XÁC NHẬN CHECKLIST</Text>
+          <Text style={styles.btnText}>Xác nhận checklist</Text>
         </TouchableOpacity>
       </BottomSheet>
     </View>
@@ -468,15 +492,15 @@ export default function SchedulesScreen() {
 }
 
 function StepItem({ num, label, done, failed }) {
-  const bg = failed ? COLORS.danger : done ? COLORS.safe : COLORS.surfaceElevated;
+  const bg = failed ? COLORS.dangerDark : done ? COLORS.safeDark : COLORS.surfaceElevated;
   return (
-    <View style={{ alignItems: "center", gap: 4 }}>
+    <View style={styles.stepItem}>
       <View style={[styles.stepCircle, { backgroundColor: bg }]}>
-        <Text style={{ color: "#fff", fontSize: 10, fontWeight: "800" }}>
+        <Text style={styles.stepNumber}>
           {failed ? "!" : done ? "✓" : num}
         </Text>
       </View>
-      <Text style={{ color: done ? COLORS.textPrimary : COLORS.textMuted, fontSize: 10, fontWeight: "600" }}>
+      <Text style={[styles.stepLabel, { color: failed ? COLORS.danger : done ? COLORS.textPrimary : COLORS.textMuted }]}>
         {label}
       </Text>
     </View>
@@ -484,29 +508,38 @@ function StepItem({ num, label, done, failed }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bgCanvas, paddingHorizontal: 18, paddingTop: 14 },
-  header: { color: COLORS.textPrimary, fontSize: 24, fontWeight: "800", marginBottom: 12 },
-  filterRow: { flexGrow: 0, marginBottom: 14 },
+  container: { flex: 1, backgroundColor: COLORS.bgCanvas, paddingHorizontal: 16, paddingTop: 20 },
+  header: { color: COLORS.textPrimary, ...TYPOGRAPHY.pageTitle, marginBottom: 14 },
+  filterRow: { flexGrow: 0, flexShrink: 0, minHeight: FILTER_TOUCH_HEIGHT, marginBottom: 14 },
+  filterContent: { gap: 8 },
+  list: { gap: 14, paddingBottom: 32 },
   pill: {
+    minHeight: FILTER_TOUCH_HEIGHT,
+    justifyContent: "center",
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: RADIUS.pill,
     backgroundColor: COLORS.surfaceCard,
     borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
+    borderColor: COLORS.borderElevated,
   },
-  pillActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  pillText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: "700" },
+  pillActive: { backgroundColor: COLORS.primaryDark, borderColor: COLORS.primary },
+  pillText: { ...TABULAR_NUMS, ...TYPOGRAPHY.control, color: COLORS.textSecondary },
+  pillTextActive: { color: COLORS.textPrimary, fontWeight: "700" },
   activeBanner: {
     backgroundColor: COLORS.surfaceElevated,
     borderRadius: RADIUS.card,
     borderWidth: 1,
-    borderColor: "rgba(16,185,129,0.45)",
-    padding: 15,
-    marginBottom: 14,
+    borderColor: COLORS.borderElevated,
+    borderStartWidth: 3,
+    borderStartColor: COLORS.safe,
+    padding: 16,
+    gap: 8,
   },
-  activeTag: { color: COLORS.safe, fontSize: 11.5, fontWeight: "800" },
-  activeRoute: { color: COLORS.textPrimary, fontSize: 16, fontWeight: "700", marginTop: 4 },
+  activeHeading: { flexDirection: "row", alignItems: "center", gap: 8 },
+  activeTag: { ...TABULAR_NUMS, color: COLORS.safe, fontSize: 14, lineHeight: 20, fontWeight: "700", flexShrink: 1 },
+  activeRoute: { color: COLORS.textPrimary, fontSize: 22, lineHeight: 30, fontWeight: "800" },
+  activePlate: { ...TABULAR_NUMS, color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, marginBottom: 4 },
   card: {
     backgroundColor: COLORS.surfaceCard,
     borderRadius: RADIUS.card,
@@ -514,28 +547,37 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderSubtle,
     padding: 16,
   },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  route: { color: COLORS.textPrimary, fontSize: 16, fontWeight: "700", flex: 1 },
+  rowBetween: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  route: { color: COLORS.textPrimary, ...TYPOGRAPHY.cardTitle, flexGrow: 1, flexBasis: 120 },
   statusChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    maxWidth: "100%",
     backgroundColor: COLORS.primaryTint,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RADIUS.pill,
   },
-  statusChipText: { color: COLORS.primary, fontSize: 10.5, fontWeight: "800" },
-  meta: { color: COLORS.textSecondary, fontSize: 12.5, marginTop: 6 },
+  statusChipText: { color: COLORS.info, fontSize: 12, lineHeight: 18, fontWeight: "800", flexShrink: 1 },
+  meta: { color: COLORS.textSecondary, ...TYPOGRAPHY.body, marginTop: 8 },
   stepper: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    alignItems: "flex-start",
     marginTop: 14,
-    paddingHorizontal: 8,
+    padding: 12,
+    backgroundColor: COLORS.bgCanvas,
+    borderRadius: RADIUS.input,
   },
-  stepCircle: { width: 22, height: 22, borderRadius: 11, justifyContent: "center", alignItems: "center" },
-  stepLine: { flex: 1, height: 1, backgroundColor: COLORS.borderElevated, marginHorizontal: 6, marginBottom: 14 },
-  btnRow: { flexDirection: "row", gap: 10, marginTop: 14 },
+  stepItem: { flex: 1, minWidth: 0, alignItems: "center", gap: 6 },
+  stepCircle: { minWidth: 30, minHeight: 30, paddingHorizontal: 4, borderRadius: RADIUS.pill, justifyContent: "center", alignItems: "center" },
+  stepNumber: { ...TABULAR_NUMS, color: COLORS.textPrimary, fontSize: 14, lineHeight: 20, fontWeight: "800" },
+  stepLabel: { fontSize: 12, lineHeight: 18, fontWeight: "700", textAlign: "center" },
+  stepLine: { width: "8%", height: 1, backgroundColor: COLORS.borderControl, marginTop: 15 },
+  btnRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 14 },
   actionBtn: {
-    height: 48,
+    minHeight: 48,
+    paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: RADIUS.button,
     flexDirection: "row",
@@ -543,63 +585,88 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
   },
-  btnText: { color: "#fff", fontSize: 13, fontWeight: "700" },
+  btnText: { color: COLORS.textPrimary, fontSize: 14, lineHeight: 20, fontWeight: "700", textAlign: "center", flexShrink: 1 },
   changeLink: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    marginTop: 12,
-    paddingVertical: 6,
+    minHeight: 48,
+    marginTop: 10,
+    padding: 8,
+    borderRadius: RADIUS.button,
+    backgroundColor: COLORS.surfaceElevated,
   },
-  changeLinkText: { color: COLORS.textSecondary, fontSize: 12.5, fontWeight: "600" },
-  emptyWrap: { alignItems: "center", marginTop: 60, gap: 10 },
-  emptyText: { color: COLORS.textMuted, fontSize: 13.5 },
+  changeLinkText: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, fontWeight: "700", flexShrink: 1 },
+  emptyWrap: {
+    alignItems: "center",
+    marginTop: 8,
+    gap: 10,
+    padding: 24,
+    backgroundColor: COLORS.surfaceCard,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+  },
+  emptyText: { color: COLORS.textMuted, ...TYPOGRAPHY.body, textAlign: "center" },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 10 },
   quickChip: {
-    backgroundColor: COLORS.surfaceCard,
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
     borderColor: COLORS.borderElevated,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: RADIUS.pill,
   },
-  quickChipText: { color: COLORS.textPrimary, fontSize: 11.5, fontWeight: "600" },
+  quickChipText: { color: COLORS.textPrimary, fontSize: 14, lineHeight: 20, fontWeight: "600", flexShrink: 1 },
+  fieldLabel: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, fontWeight: "700", marginBottom: 8 },
   input: {
-    backgroundColor: COLORS.bgCanvas,
+    backgroundColor: COLORS.surfaceElevated,
     color: COLORS.textPrimary,
     borderRadius: RADIUS.input,
     borderWidth: 1,
-    borderColor: COLORS.borderElevated,
+    borderColor: COLORS.borderControl,
     padding: 14,
     minHeight: 82,
+    fontSize: 16,
+    lineHeight: 24,
     textAlignVertical: "top",
   },
   sheetPrimaryBtn: {
     marginTop: 14,
-    height: 52,
+    minHeight: 52,
+    padding: 12,
     borderRadius: RADIUS.button,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.primaryDark,
     justifyContent: "center",
     alignItems: "center",
   },
   chkRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: COLORS.surfaceCard,
-    borderRadius: 12,
-    padding: 11,
+    backgroundColor: COLORS.bgCanvas,
+    borderRadius: RADIUS.input,
+    padding: 12,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
     gap: 8,
   },
-  chkName: { color: COLORS.textPrimary, fontSize: 12.5, fontWeight: "600", flex: 1 },
+  chkName: { color: COLORS.textPrimary, fontSize: 14, lineHeight: 20, fontWeight: "700" },
+  checkOptions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chkBtn: {
+    flexGrow: 1,
+    flexBasis: 70,
+    minHeight: 48,
     paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 9,
-    backgroundColor: COLORS.bgCanvas,
+    paddingVertical: 8,
+    borderRadius: RADIUS.button,
+    borderWidth: 1,
+    borderColor: COLORS.borderElevated,
+    backgroundColor: COLORS.surfaceElevated,
+    justifyContent: "center",
+    alignItems: "center",
   },
-  chkBtnText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+  chkBtnText: { color: COLORS.textPrimary, fontSize: 14, lineHeight: 20, fontWeight: "700", textAlign: "center" },
 });

@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="theme-color" content="#14211B">
+    <meta name="theme-color" content="#090D16">
 
     <meta
         name="viewport"
@@ -16,7 +16,7 @@
     <script src="{{ url_for('static', filename='js/ui-kit.js') }}"></script>
 </head>
 
-<body class="ds-body sa-workspace bg-slate-950 text-white min-h-screen">
+<body class="ds-body sa-workspace">
 
 <!-- ================================================= -->
 <!-- NAVBAR -->
@@ -28,133 +28,71 @@
 <!-- ================================================= -->
 <!-- MAIN -->
 <!-- ================================================= -->
-<main class="max-w-7xl mx-auto p-6">
-
-    <!-- HEADER -->
-    <div class="sa-page-heading flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-6">
-
+<main class="sa-admin-page sa-admin-page--vehicles">
+    <header class="sa-admin-heading">
         <div>
-            <h1 class="text-3xl font-black">
-                Quản lý xe
-            </h1>
-
-            <p class="text-slate-400 mt-1">
-                Thêm xe, cập nhật trạng thái và phân công tài xế phụ trách
-            </p>
+            <h1>Quản lý xe</h1>
+            <p>Thêm xe, cập nhật trạng thái và phân công tài xế phụ trách</p>
         </div>
-
         {% if can_manage_fleet %}
-        <button
-            onclick="openCreateVehicleModal()"
-            class="bg-blue-600 hover:bg-blue-700 px-5 py-3 rounded-xl font-bold transition">
-            + Thêm xe
+        <button type="button" onclick="openCreateVehicleModal()" class="ds-btn ds-btn--primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg> Thêm xe
         </button>
         {% endif %}
+    </header>
 
-    </div>
-
-    <!-- ================================================= -->
-    <!-- THỐNG KÊ -->
-    <!-- ================================================= -->
-    <div class="sa-metrics grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-            <p class="text-slate-400 text-sm">
-                🚛 Tổng xe
-            </p>
-
-            <h2
-                id="totalVehicles"
-                class="text-4xl font-black mt-2">
-                0
-            </h2>
+    <dl class="sa-admin-metrics" aria-label="Số liệu chính">
+        <div class="sa-admin-metric sa-admin-metric--info">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h12v12H3zm12 4h4l2 4v4h-6M7 18a2 2 0 1 0 0 .01m11-.01a2 2 0 1 0 0 .01"/></svg><span>Tổng xe</span></dt>
+            <dd id="totalVehicles" class="tabular-nums">0</dd>
         </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-            <p class="text-slate-400 text-sm">
-                🟢 Hoạt động
-            </p>
-
-            <h2
-                id="activeVehicles"
-                class="text-4xl font-black mt-2 text-green-400">
-                0
-            </h2>
+        <div class="sa-admin-metric sa-admin-metric--safe">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-13 0 2.5 2.5L16 9"/></svg><span>Hoạt động</span></dt>
+            <dd id="activeVehicles" class="tabular-nums">0</dd>
         </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-            <p class="text-slate-400 text-sm">
-                🛠️ Bảo trì
-            </p>
-
-            <h2
-                id="maintenanceVehicles"
-                class="text-4xl font-black mt-2 text-yellow-400">
-                0
-            </h2>
+        <div class="sa-admin-metric sa-admin-metric--caution">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Zm0 6v4m0 3h.01"/></svg><span>Bảo trì</span></dt>
+            <dd id="maintenanceVehicles" class="tabular-nums">0</dd>
         </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-            <p class="text-slate-400 text-sm">
-                🔴 Tạm ngưng
-            </p>
-
-            <h2
-                id="inactiveVehicles"
-                class="text-4xl font-black mt-2 text-red-400">
-                0
-            </h2>
+        <div class="sa-admin-metric sa-admin-metric--danger">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM10 9v6m4-6v6"/></svg><span>Tạm ngưng</span></dt>
+            <dd id="inactiveVehicles" class="tabular-nums">0</dd>
         </div>
+    </dl>
 
+    <div class="sa-admin-filter">
+        <div>
+            <label class="ds-field__label" for="searchVehicle">Tìm kiếm</label>
+            <div class="sa-admin-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.5 4.5L21 21"/></svg>
+                <input id="searchVehicle" onkeyup="filterVehicles()" placeholder="Biển số, model, loại xe hoặc tài xế" class="ds-input">
+            </div>
+        </div>
     </div>
-
-    <!-- ================================================= -->
-    <!-- TÌM KIẾM -->
-    <!-- ================================================= -->
-    <div class="mb-6">
-
-        <input
-            id="searchVehicle"
-            onkeyup="filterVehicles()"
-            placeholder="🔍 Tìm theo biển số, model, loại xe hoặc tài xế..."
-            class="w-full p-4 rounded-2xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
-
-    </div>
-
-    <!-- ================================================= -->
-    <!-- DANH SÁCH XE -->
-    <!-- ================================================= -->
-    <div
-        id="vehicles"
-        class="grid grid-cols-1 md:grid-cols-2 gap-5">
-    </div>
-
+    <div id="vehicles" class="sa-admin-records"></div>
 </main>
 
-<!-- ================================================= -->
-<!-- MODAL THÊM XE -->
-<!-- ================================================= -->
 <div
     id="createVehicleModal"
-    class="hidden fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
+    class="hidden sa-admin-modal">
 
-    <div class="max-w-2xl mx-auto mt-8 mb-8 bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl">
+    <div class="sa-admin-modal__panel" role="dialog" aria-labelledby="create-vehicle-title">
 
-        <div class="flex justify-between items-center p-6 border-b border-slate-800">
+        <div class="sa-admin-modal__head">
 
             <div>
-                <h2 class="text-2xl font-black">
+                <h2 id="create-vehicle-title">
                     Thêm xe mới
                 </h2>
 
-                <p class="text-slate-400 text-sm mt-1">
+                <p class="sa-admin-caption">
                     Có thể phân công tài xế phụ trách ngay hoặc bổ sung sau
                 </p>
             </div>
 
             <button
-                onclick="closeCreateVehicleModal()"
-                class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-red-600 transition font-bold">
+                type="button" aria-label="Đóng" onclick="closeCreateVehicleModal()"
+                class="ds-btn sa-admin-modal__close">
                 ✕
             </button>
 
@@ -163,65 +101,65 @@
         <form
             id="createVehicleForm"
             onsubmit="createVehicle(event)"
-            class="p-6 space-y-4">
+            class="sa-admin-modal__form">
 
             <div>
-                <label class="text-xs text-slate-400 font-bold uppercase">
+                <label class="ds-field__label" for="new_vehicle_plate">
                     Biển số xe *
                 </label>
 
                 <input
                     id="new_vehicle_plate"
                     required
-                    class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"
+                    class="ds-input"
                     placeholder="Ví dụ: 43A-123.45">
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="sa-admin-form-pair">
 
                 <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase">
+                    <label class="ds-field__label" for="new_vehicle_model">
                         Model
                     </label>
 
                     <input
                         id="new_vehicle_model"
-                        class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"
+                        class="ds-input"
                         placeholder="Ví dụ: Toyota Fortuner">
                 </div>
 
                 <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase">
+                    <label class="ds-field__label" for="new_vehicle_type">
                         Loại xe
                     </label>
 
                     <input
                         id="new_vehicle_type"
-                        class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"
+                        class="ds-input"
                         placeholder="Ví dụ: Xe khách">
                 </div>
 
             </div>
 
             <div>
-                <label class="text-xs text-slate-400 font-bold uppercase">
+                <label class="ds-field__label" for="new_vehicle_driver">
                     Tài xế phụ trách
                 </label>
 
                 <select
                     id="new_vehicle_driver"
-                    class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500">
+                    class="ds-input">
                 </select>
             </div>
 
             <div>
-                <label class="text-xs text-slate-400 font-bold uppercase">
+                <label class="ds-field__label" for="new_vehicle_status">
                     Trạng thái xe
                 </label>
 
                 <select
                     id="new_vehicle_status"
-                    class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500">
+                    class="ds-input">
 
                     <option value="hoat_dong">
                         Hoạt động
@@ -239,30 +177,30 @@
             </div>
 
             <div>
-                <label class="text-xs text-slate-400 font-bold uppercase">
+                <label class="ds-field__label" for="new_vehicle_note">
                     Ghi chú
                 </label>
 
                 <textarea
                     id="new_vehicle_note"
                     rows="3"
-                    class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"
+                    class="ds-input"
                     placeholder="Ghi chú thêm về xe"></textarea>
             </div>
 
-            <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-3">
+            <div class="sa-admin-modal__actions">
 
                 <button
                     type="button"
                     onclick="closeCreateVehicleModal()"
-                    class="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold transition">
+                    class="ds-btn">
                     Hủy
                 </button>
 
                 <button
                     id="createVehicleButton"
                     type="submit"
-                    class="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 font-bold transition">
+                    class="ds-btn ds-btn--primary">
                     Thêm xe
                 </button>
 
@@ -320,6 +258,30 @@ function statusText(status) {
     if (status === "ngung") return "Tạm ngưng";
 
     return status || "Chưa xác định";
+}
+
+function renderCameraStatus(counts) {
+    if (!counts) return "";
+
+    const badges = [
+        [counts.OFFLINE, "danger", "▲", "mất kết nối"],
+        [counts.ONLINE_DEGRADED, "caution", "◆", "suy giảm"],
+        [counts.ONLINE_HEALTHY, "safe", "✓", "ổn định"],
+    ].filter(([count]) => Number.isInteger(count) && count > 0)
+        .map(([count, tone, icon, label]) => `
+            <li class="ds-badge ds-badge--${tone} tabular-nums">
+                <span aria-hidden="true">${icon}</span> ${count} ${label}
+            </li>
+        `).join("");
+
+    return `
+        <div class="sa-admin-record-status">
+            <span>Camera</span>
+            <ul class="sa-admin-record-status__list">
+                ${badges || '<li class="ds-badge ds-badge--neutral"><span aria-hidden="true">○</span> Chưa có dữ liệu</li>'}
+            </ul>
+        </div>
+    `;
 }
 
 /* ================================================= */
@@ -410,7 +372,7 @@ async function loadVehicles() {
     `;
 
     try {
-        const res = await fetch("/api/admin/vehicles");
+        const res = await fetch("/api/admin/vehicles?include=camera_status");
         const json = await res.json();
 
         if (!res.ok || !json.success) {
@@ -497,6 +459,8 @@ async function loadVehicles() {
                         </span>
 
                     </div>
+
+                    ${renderCameraStatus(item.camera_status_counts)}
 
                     <div class="mb-4 bg-slate-800/60 rounded-2xl p-4 border border-slate-700">
 

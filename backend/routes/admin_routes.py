@@ -1,3 +1,4 @@
+from collections import Counter, defaultdict
 from datetime import datetime
 import os
 
@@ -10,7 +11,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from backend.middleware.auth_guard import require_role
+from backend.middleware.auth_guard import get_current_scope, require_role
 from core.ops_rules import (
     ADMIN_PANEL_ROLES,
     AUDIT_VIEW_ROLES,
@@ -23,11 +24,13 @@ from core.ops_rules import (
     ROLE_GIAM_SAT,
     ROLE_LABELS,
     co_quyen,
+    co_quyen_trong_pham_vi,
     mask_sensitive_id,
 )
 from database.mysql_service import (
     lay_admin_dashboard,
     lay_danh_sach_tai_xe,
+    lay_trang_thai_khuon_mat_danh_sach,
     tao_tai_xe_va_tai_khoan,
     cap_nhat_tai_xe_va_thong_bao,
     lay_danh_sach_xe_admin,
@@ -229,6 +232,19 @@ def api_admin_drivers():
         # H2: Khong tra so GPLX nguyen ban trong danh sach tong hop
         item["so_gplx"] = masked
 
+    role = g.current_user["vai_tro"]
+    if data and request.args.get("include") == "face_status" and co_quyen(role, "drivers:register_face"):
+        scope = get_current_scope()
+        statuses = lay_trang_thai_khuon_mat_danh_sach([item["id"] for item in data])
+        registration_by_driver = {
+            row["tai_xe_id"]: row["da_dang_ky"]
+            for row in statuses
+            if co_quyen_trong_pham_vi(scope, row)
+        }
+        for item in data:
+            if item["id"] in registration_by_driver:
+                item["face_registered"] = registration_by_driver[item["id"]]
+
     return jsonify({
         "success": True,
         "data": data
@@ -331,9 +347,16 @@ def admin_vehicles_page():
 @admin_bp.route("/api/admin/vehicles", methods=["GET"])
 @require_role(*FLEET_VIEW_ROLES)
 def api_admin_vehicles():
-    from backend.middleware.auth_guard import get_current_scope
+    scope = get_current_scope()
+    data = lay_danh_sach_xe_admin(scope=scope)
 
-    data = lay_danh_sach_xe_admin(scope=get_current_scope())
+    if data and request.args.get("include") == "camera_status" and g.current_user["vai_tro"] in MONITOR_ROLES:
+        counts_by_vehicle = defaultdict(Counter)
+        for device in lay_danh_sach_thiet_bi_camera(online_timeout_seconds=60, scope=scope):
+            if device.get("xe_id") is not None:
+                counts_by_vehicle[device["xe_id"]][device["health_status"]] += 1
+        for item in data:
+            item["camera_status_counts"] = dict(counts_by_vehicle.get(item["id"], {}))
 
     return jsonify({
         "success": True,

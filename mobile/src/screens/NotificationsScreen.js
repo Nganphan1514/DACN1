@@ -3,12 +3,15 @@ import {
   FlatList,
   RefreshControl,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text } from "../theme/Typography";
+import { Ionicons } from "@expo/vector-icons";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
+import SkeletonCard from "../components/SkeletonCard";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 
 export default function NotificationsScreen() {
   const { user } = useAuth();
@@ -53,7 +56,7 @@ export default function NotificationsScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.header}>Thông báo từ quản lý</Text>
+      <Text style={styles.header} accessibilityRole="header">Thông báo từ quản lý</Text>
       <FlatList
         data={items}
         keyExtractor={(item, idx) => String(item.id || idx)}
@@ -61,25 +64,49 @@ export default function NotificationsScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={loadNotifications}
-            tintColor="#22d3ee"
+            tintColor={COLORS.primary}
           />
         }
         contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>Chưa có thông báo nào.</Text>}
+        ListEmptyComponent={
+          refreshing ? (
+            <View style={styles.skeletons}>
+              <SkeletonCard height={104} />
+              <SkeletonCard height={104} />
+            </View>
+          ) : (
+            <View style={styles.empty}>
+              <Ionicons name="notifications-outline" size={32} color={COLORS.textMuted} />
+              <Text style={styles.emptyText}>Chưa có thông báo nào.</Text>
+            </View>
+          )
+        }
         renderItem={({ item }) => {
           const isRead = Boolean(item.da_doc);
           return (
             <View style={[styles.card, !isRead && styles.unreadCard]}>
-              <Text style={styles.content}>{item.noi_dung || ""}</Text>
+              <View style={styles.messageRow}>
+                <View style={[styles.icon, !isRead && styles.unreadIcon]}>
+                  <Ionicons
+                    name={isRead ? "checkmark-circle-outline" : "notifications-outline"}
+                    size={20}
+                    color={isRead ? COLORS.safe : COLORS.info}
+                  />
+                </View>
+                <View style={styles.message}>
+                  <Text style={[styles.status, !isRead && styles.unreadStatus]}>{isRead ? "Đã đọc" : "Chưa đọc"}</Text>
+                  <Text style={styles.content}>{item.noi_dung || ""}</Text>
+                </View>
+              </View>
               <View style={styles.footer}>
                 <Text style={styles.time}>{item.thoi_gian || ""}</Text>
-                {isRead ? (
-                  <Text style={styles.readTag}>Đã đọc</Text>
-                ) : (
+                {!isRead && (
                   <TouchableOpacity
                     style={styles.readBtn}
                     onPress={() => markAsRead(item.id)}
+                    accessibilityRole="button"
                   >
+                    <Ionicons name="checkmark-outline" size={18} color={COLORS.textPrimary} />
                     <Text style={styles.readBtnText}>Đánh dấu đã đọc</Text>
                   </TouchableOpacity>
                 )}
@@ -93,34 +120,52 @@ export default function NotificationsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#020617", padding: 18 },
-  header: { color: "#fff", fontSize: 24, fontWeight: "800", marginBottom: 14 },
+  container: { flex: 1, backgroundColor: COLORS.bgCanvas, paddingHorizontal: 16, paddingTop: 20 },
+  header: { color: COLORS.textPrimary, ...TYPOGRAPHY.pageTitle, marginBottom: 14 },
   list: { gap: 12, paddingBottom: 30 },
-  empty: { color: "#64748b", textAlign: "center", marginTop: 40 },
+  skeletons: { gap: 12 },
+  empty: { alignItems: "center", gap: 10, padding: 24, borderRadius: RADIUS.card, backgroundColor: COLORS.surfaceCard, borderWidth: 1, borderColor: COLORS.borderSubtle },
+  emptyText: { color: COLORS.textMuted, ...TYPOGRAPHY.body, textAlign: "center" },
   card: {
-    backgroundColor: "#0f172a",
-    borderRadius: 16,
-    padding: 15,
+    backgroundColor: COLORS.surfaceCard,
+    borderRadius: RADIUS.card,
+    padding: 16,
     borderWidth: 1,
-    borderColor: "#1e293b",
+    borderColor: COLORS.borderSubtle,
   },
   unreadCard: {
-    borderColor: "#06b6d4",
+    borderStartWidth: 3,
+    borderStartColor: COLORS.primary,
   },
-  content: { color: "#f8fafc", fontSize: 14, lineHeight: 20 },
+  messageRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  message: { flex: 1, minWidth: 0, gap: 4 },
+  icon: { width: 40, height: 40, backgroundColor: COLORS.surfaceElevated, borderRadius: RADIUS.input, alignItems: "center", justifyContent: "center" },
+  unreadIcon: { backgroundColor: COLORS.primaryTint },
+  status: { color: COLORS.safe, fontSize: 12, lineHeight: 18, fontWeight: "700" },
+  unreadStatus: { color: COLORS.info },
+  content: { color: COLORS.textPrimary, fontSize: 16, lineHeight: 24 },
   footer: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 10,
+    gap: 8,
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderSubtle,
   },
-  time: { color: "#64748b", fontSize: 11 },
-  readTag: { color: "#34d399", fontSize: 11, fontWeight: "700" },
+  time: { ...TABULAR_NUMS, color: COLORS.textMuted, fontSize: 14, lineHeight: 20, flexShrink: 1 },
   readBtn: {
-    backgroundColor: "#0891b2",
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    backgroundColor: COLORS.primaryDark,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    paddingVertical: 8,
+    borderRadius: RADIUS.button,
   },
-  readBtnText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+  readBtnText: { color: COLORS.textPrimary, fontSize: 14, lineHeight: 20, fontWeight: "700", flexShrink: 1 },
 });

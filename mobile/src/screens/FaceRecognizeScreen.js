@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { apiRequest } from "../config/api";
-import { COLORS, RADIUS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
 
 export default function FaceRecognizeScreen() {
   const [permission, requestPermission] = useCameraPermissions();
@@ -80,16 +81,18 @@ export default function FaceRecognizeScreen() {
 
   if (!permission.granted) {
     return (
-      <View style={styles.centerBox}>
-        <Ionicons name="scan-outline" size={44} color={COLORS.primary} style={{ marginBottom: 12 }} />
-        <Text style={styles.title}>Cần quyền truy cập Camera</Text>
-        <Text style={styles.sub}>
-          Quản lý cần mở camera để nhận diện khuôn mặt tài xế trực tiếp bằng AI (128D + LBPH).
-        </Text>
-        <TouchableOpacity style={styles.btn} onPress={requestPermission}>
-          <Text style={styles.btnText}>CẤP QUYỀN CAMERA</Text>
-        </TouchableOpacity>
-      </View>
+      <ScrollView style={styles.container} contentContainerStyle={styles.centerBox}>
+        <View style={styles.permissionCard}>
+          <Ionicons name="scan-outline" size={32} color={COLORS.info} />
+          <Text style={styles.header} accessibilityRole="header">Cần quyền truy cập camera</Text>
+          <Text style={styles.sub}>
+            Quản lý cần mở camera để nhận diện khuôn mặt tài xế trực tiếp bằng AI (128D + LBPH).
+          </Text>
+          <TouchableOpacity style={styles.permissionBtn} onPress={requestPermission} accessibilityRole="button">
+            <Text style={styles.btnText}>Cấp quyền camera</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
     );
   }
 
@@ -99,21 +102,21 @@ export default function FaceRecognizeScreen() {
     ? COLORS.safe
     : faceDetected
     ? COLORS.danger
-    : COLORS.primary;
+    : COLORS.info;
 
   const badgeBg = recognized
-    ? COLORS.safe
+    ? COLORS.safeTint
     : faceDetected
-    ? COLORS.danger
-    : "rgba(15,23,42,0.85)";
+    ? COLORS.dangerTint
+    : COLORS.primaryTint;
 
   const driver = result?.driver;
 
   return (
     <View style={styles.container}>
       <View style={styles.topRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.header}>Nhận diện khuôn mặt AI</Text>
+        <View style={styles.heading}>
+          <Text style={styles.header} accessibilityRole="header">Nhận diện khuôn mặt AI</Text>
           <Text style={styles.subHeader}>
             {result?.method ? `Engine: ${result.method}` : "Engine: 128D Embedding + LBPH"}
           </Text>
@@ -121,74 +124,87 @@ export default function FaceRecognizeScreen() {
         <TouchableOpacity
           style={styles.flipBtn}
           onPress={() => setFacing((f) => (f === "back" ? "front" : "back"))}
+          accessibilityRole="button"
         >
-          <Ionicons name="camera-reverse-outline" size={16} color="#f8fafc" />
-          <Text style={styles.flipText}>Đổi cam</Text>
+          <Ionicons name="camera-reverse-outline" size={20} color={COLORS.textPrimary} />
+          <Text style={styles.btnText}>Đổi camera</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={[styles.cameraWrap, { borderColor }]}>
-        <CameraView ref={cameraRef} style={styles.camera} facing={facing} />
+      <ScrollView style={styles.body} contentContainerStyle={styles.content} removeClippedSubviews={false}>
         <View style={[styles.badge, { backgroundColor: badgeBg }]}>
-          <Text style={styles.badgeText}>
+          <Ionicons
+            name={recognized ? "checkmark-circle-outline" : faceDetected ? "warning-outline" : "scan-outline"}
+            size={20}
+            color={borderColor}
+          />
+          <Text style={[styles.badgeText, { color: borderColor }]}>
             {recognized
-              ? `✓ ${driver?.ho_ten || `Tài xế #${result.tai_xe_id}`} (${result.similarity}%)`
+              ? "Đã nhận diện tài xế"
               : faceDetected
-              ? `⚠ NGƯỜI LẠ / CHƯA ĐĂNG KÝ (${result.similarity || 0}%)`
+              ? `Người lạ / chưa đăng ký (${result.similarity || 0}%)`
               : scanning
-              ? "ĐANG QUÉT KHUÔN MẶT..."
-              : "CHỜ NHẬN DIỆN"}
+              ? "Đang quét khuôn mặt…"
+              : "Chờ nhận diện"}
           </Text>
         </View>
-      </View>
-
-      {/* THONG TIN TAI XE NHAN DIEN DUOC */}
-      <View style={styles.resultCard}>
-        {recognized ? (
-          <>
-            <View style={styles.rowBetween}>
-              <Text style={styles.driverName}>{driver?.ho_ten || `Tài xế #${result.tai_xe_id}`}</Text>
-              <Text style={[styles.simText, { color: COLORS.safe }]}>
-                Khớp {result.similarity}%
-              </Text>
+        <View style={[styles.cameraWrap, { borderColor }]}>
+          <CameraView ref={cameraRef} style={styles.camera} facing={facing} />
+          <View style={styles.overlay} pointerEvents="none">
+            <View style={[styles.faceGuide, { borderColor }]} />
+            <View style={styles.guideHint}>
+              <Text style={styles.guideText}>Đưa khuôn mặt vào khung</Text>
             </View>
-            <Text style={styles.meta}>
-              ID #{result.tai_xe_id} • SĐT: {driver?.so_dien_thoai || "Chưa có"} • GPLX:{" "}
-              {driver?.so_gplx || "Chưa có"}
-            </Text>
-            <Text style={styles.meta}>
-              Trạng thái: {driver?.trang_thai || "Đang hoạt động"} • Thuật toán: {result.method}
-            </Text>
-          </>
-        ) : (
-          <Text style={styles.statusText}>{statusText}</Text>
-        )}
-      </View>
+          </View>
+        </View>
+
+        <View style={styles.resultCard}>
+          {recognized ? (
+            <>
+              <View style={styles.rowBetween}>
+                <Text style={styles.driverName}>{driver?.ho_ten || `Tài xế #${result.tai_xe_id}`}</Text>
+                <Text style={styles.simText}>Khớp {result.similarity}%</Text>
+              </View>
+              <Text style={styles.meta}>ID #{result.tai_xe_id} · SĐT: {driver?.so_dien_thoai || "Chưa có"}</Text>
+              <Text style={styles.meta}>GPLX: {driver?.so_gplx || "Chưa có"}</Text>
+              <Text style={styles.meta}>Trạng thái: {driver?.trang_thai || "Đang hoạt động"} · Thuật toán: {result.method}</Text>
+            </>
+          ) : (
+            <Text style={styles.statusText}>{statusText}</Text>
+          )}
+        </View>
+      </ScrollView>
 
       <View style={styles.actionsRow}>
         <TouchableOpacity
-          style={[styles.scanBtn, scanning && { opacity: 0.7 }]}
+          style={[styles.scanBtn, (scanning || liveMode) && styles.scanDisabled]}
           onPress={scanOnce}
           disabled={scanning || liveMode}
+          accessibilityRole="button"
+          accessibilityLabel="Quét một lần"
         >
           {scanning && !liveMode ? (
-            <ActivityIndicator color="#fff" size="small" />
+            <ActivityIndicator color={COLORS.textPrimary} size="small" />
           ) : (
-            <Text style={styles.btnText}>QUÉT 1 LẦN</Text>
+            <>
+              <Ionicons name="scan-outline" size={18} color={COLORS.textPrimary} />
+              <Text style={styles.btnText}>Quét một lần</Text>
+            </>
           )}
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.liveBtn, liveMode && styles.liveBtnStop]}
           onPress={() => setLiveMode((prev) => !prev)}
+          accessibilityRole="button"
         >
           <Ionicons
             name={liveMode ? "stop-circle-outline" : "radio-outline"}
             size={18}
-            color="#fff"
+            color={COLORS.textPrimary}
           />
           <Text style={styles.btnText}>
-            {liveMode ? "DỪNG LIÊN TỤC" : "NHẬN DIỆN LIÊN TỤC"}
+            {liveMode ? "Dừng nhận diện liên tục" : "Nhận diện liên tục"}
           </Text>
         </TouchableOpacity>
       </View>
@@ -197,98 +213,144 @@ export default function FaceRecognizeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bgCanvas, padding: 16 },
-  centerBox: {
-    flex: 1,
-    backgroundColor: COLORS.bgCanvas,
-    justifyContent: "center",
+  container: { flex: 1, backgroundColor: COLORS.bgCanvas },
+  body: { flex: 1 },
+  content: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 12, gap: 10 },
+  centerBox: { flexGrow: 1, justifyContent: "center", padding: 16 },
+  permissionCard: {
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: 440,
     alignItems: "center",
-    padding: 24,
+    gap: 12,
+    padding: 20,
+    backgroundColor: COLORS.surfaceCard,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: COLORS.borderElevated,
   },
+  sub: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, textAlign: "center" },
   topRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
   },
-  header: { color: "#fff", fontSize: 20, fontWeight: "800" },
-  subHeader: { color: COLORS.primary, fontSize: 12, fontWeight: "600", marginTop: 2 },
+  heading: { flexGrow: 1, flexBasis: 144, minWidth: 0 },
+  header: { color: COLORS.textPrimary, fontSize: 22, lineHeight: 30, fontWeight: "800" },
+  subHeader: { color: COLORS.textMuted, fontSize: 14, lineHeight: 20, marginTop: 2 },
   flipBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    backgroundColor: "#1e293b",
-    paddingHorizontal: 11,
+    gap: 6,
+    minHeight: 48,
+    backgroundColor: COLORS.surfaceElevated,
+    paddingHorizontal: 10,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: RADIUS.button,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: COLORS.borderElevated,
   },
-  flipText: { color: "#f8fafc", fontSize: 12, fontWeight: "700" },
-  title: { color: "#fff", fontSize: 20, fontWeight: "800", marginBottom: 10 },
-  sub: { color: "#94a3b8", textAlign: "center", marginBottom: 20, lineHeight: 20 },
   cameraWrap: {
-    flex: 1,
-    borderRadius: 22,
+    flexGrow: 1,
+    minHeight: 220,
+    borderRadius: RADIUS.card,
+    backgroundColor: COLORS.surfaceCard,
     overflow: "hidden",
-    borderWidth: 2.5,
-    marginBottom: 12,
-    position: "relative",
+    borderWidth: 2,
   },
   camera: { flex: 1 },
-  badge: {
-    position: "absolute",
-    top: 12,
-    alignSelf: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
+  overlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", paddingBottom: 24 },
+  faceGuide: {
+    height: "72%",
+    maxHeight: 300,
+    maxWidth: "68%",
+    aspectRatio: 0.76,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    borderRadius: RADIUS.pill,
   },
-  badgeText: { color: "#fff", fontSize: 12, fontWeight: "800" },
+  guideHint: {
+    position: "absolute",
+    bottom: 8,
+    marginHorizontal: 8,
+    backgroundColor: COLORS.bgCanvas,
+    borderRadius: RADIUS.small,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  guideText: { color: COLORS.textPrimary, fontSize: 12, lineHeight: 18, fontWeight: "700", textAlign: "center" },
+  badge: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.input,
+  },
+  badgeText: { ...TABULAR_NUMS, fontSize: 14, lineHeight: 20, fontWeight: "800", flexShrink: 1 },
   resultCard: {
     backgroundColor: COLORS.surfaceCard,
     borderRadius: RADIUS.card,
     borderWidth: 1,
-    borderColor: COLORS.borderSubtle,
-    padding: 14,
-    marginBottom: 12,
-    gap: 4,
+    borderColor: COLORS.borderElevated,
+    padding: 12,
+    gap: 6,
   },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  driverName: { color: "#fff", fontSize: 16, fontWeight: "800" },
-  simText: { fontSize: 14, fontWeight: "800" },
-  meta: { color: COLORS.textSecondary, fontSize: 12.5 },
-  statusText: { color: "#cbd5e1", fontSize: 13, lineHeight: 19, textAlign: "center" },
-  actionsRow: { flexDirection: "row", gap: 10 },
+  rowBetween: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 6 },
+  driverName: { ...TABULAR_NUMS, color: COLORS.textPrimary, fontSize: 18, lineHeight: 26, fontWeight: "800", flexShrink: 1 },
+  simText: { ...TABULAR_NUMS, color: COLORS.safe, fontSize: 14, lineHeight: 20, fontWeight: "800" },
+  meta: { ...TABULAR_NUMS, color: COLORS.textSecondary, fontSize: 14, lineHeight: 20 },
+  statusText: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20 },
+  actionsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderSubtle,
+  },
   scanBtn: {
-    flex: 1,
-    backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    borderRadius: 14,
-    paddingVertical: 15,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  liveBtn: {
-    flex: 1.4,
+    flexGrow: 1,
+    flexBasis: 110,
+    minHeight: 48,
     flexDirection: "row",
     gap: 6,
-    backgroundColor: "#0891b2",
-    borderRadius: 14,
-    paddingVertical: 15,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderControl,
+    borderRadius: RADIUS.button,
+    padding: 8,
     alignItems: "center",
     justifyContent: "center",
   },
-  liveBtnStop: {
-    backgroundColor: COLORS.danger,
+  scanDisabled: { opacity: 0.65 },
+  liveBtn: {
+    flexGrow: 1,
+    flexBasis: 132,
+    minHeight: 48,
+    flexDirection: "row",
+    gap: 6,
+    backgroundColor: COLORS.primaryDark,
+    borderRadius: RADIUS.button,
+    padding: 8,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  btn: {
-    backgroundColor: "#0891b2",
-    borderRadius: 14,
-    paddingVertical: 15,
-    paddingHorizontal: 22,
+  liveBtnStop: { backgroundColor: COLORS.dangerDark },
+  permissionBtn: {
+    minHeight: 48,
+    backgroundColor: COLORS.primaryDark,
+    borderRadius: RADIUS.button,
+    padding: 12,
+    justifyContent: "center",
     alignItems: "center",
   },
-  btnText: { color: "#fff", fontWeight: "800", fontSize: 12.5 },
+  btnText: { color: COLORS.textPrimary, fontWeight: "700", fontSize: 14, lineHeight: 20, textAlign: "center", flexShrink: 1 },
 });

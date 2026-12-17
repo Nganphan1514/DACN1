@@ -1,13 +1,15 @@
 import React from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { useFonts } from "expo-font";
 import { Ionicons } from "@expo/vector-icons";
 import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AuthProvider, useAuth } from "./src/context/AuthContext";
-import { COLORS } from "./src/theme/tokens";
+import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from "./src/theme/tokens";
+import { INTER_FONTS } from "./src/theme/Typography";
 import LoginScreen from "./src/screens/LoginScreen";
 import DashboardScreen from "./src/screens/DashboardScreen";
 import AdminDriversScreen from "./src/screens/AdminDriversScreen";
@@ -17,6 +19,7 @@ import ViolationsScreen from "./src/screens/ViolationsScreen";
 import ProfileScreen from "./src/screens/ProfileScreen";
 
 const Tab = createBottomTabNavigator();
+const TAB_BAR_HEIGHT = 65;
 
 const TAB_ICONS = {
   Cabin: ["speedometer", "speedometer-outline"],
@@ -31,8 +34,9 @@ const TAB_ICONS = {
 function AppNavigator() {
   const { user, loading } = useAuth();
   const insets = useSafeAreaInsets();
+  const [fontsLoaded, fontError] = useFonts(INTER_FONTS);
 
-  if (loading) {
+  if (loading || (!fontsLoaded && !fontError)) {
     return (
       <View style={styles.loader}>
         <ActivityIndicator size="large" color={COLORS.primary} />
@@ -45,6 +49,7 @@ function AppNavigator() {
   }
 
   const isDriver = user.vai_tro === "tai_xe";
+  const tabBarBottomPadding = Math.max(insets.bottom, SPACING.sm);
 
   return (
     <NavigationContainer>
@@ -55,18 +60,16 @@ function AppNavigator() {
             const pair = TAB_ICONS[route.name] || ["ellipse", "ellipse-outline"];
             return <Ionicons name={focused ? pair[0] : pair[1]} size={size} color={color} />;
           },
-          tabBarStyle: {
-            backgroundColor: COLORS.surfaceElevated,
-            borderTopColor: COLORS.borderElevated,
-            borderTopWidth: 1,
-            height: 58 + Math.max(insets.bottom, 10),
-            paddingBottom: Math.max(insets.bottom, 10),
-            paddingTop: 8,
-          },
-          tabBarLabelStyle: {
-            fontSize: 11,
-            fontWeight: "700",
-          },
+          tabBarStyle: [
+            styles.tabBar,
+            {
+              height: TAB_BAR_HEIGHT + tabBarBottomPadding,
+              paddingBottom: tabBarBottomPadding,
+            },
+          ],
+          tabBarItemStyle: styles.tabBarItem,
+          tabBarLabelStyle: styles.tabBarLabel,
+          tabBarActiveBackgroundColor: COLORS.primaryTint,
           tabBarActiveTintColor: COLORS.primary,
           tabBarInactiveTintColor: COLORS.textMuted,
         })}
@@ -105,6 +108,24 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  tabBar: {
+    backgroundColor: COLORS.surfaceCard,
+    borderTopColor: COLORS.borderElevated,
+    borderTopWidth: 1,
+    paddingTop: SPACING.sm,
+    paddingHorizontal: SPACING.xs,
+  },
+  tabBarItem: {
+    minHeight: 48,
+    marginHorizontal: SPACING.xs / 2,
+    paddingBottom: SPACING.xs,
+    borderRadius: RADIUS.button,
+  },
+  tabBarLabel: {
+    ...TYPOGRAPHY.badge,
+    fontFamily: TYPOGRAPHY.family,
+    fontWeight: "600",
+  },
   safeRoot: {
     flex: 1,
     backgroundColor: COLORS.bgCanvas,

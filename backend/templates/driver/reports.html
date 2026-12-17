@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="theme-color" content="#14211B">
+    <meta name="theme-color" content="#090D16">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Báo cáo sự cố · Sleep Alert</title>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -12,43 +12,29 @@
     <script src="{{ url_for('static', filename='js/ui-kit.js') }}"></script>
 </head>
 
-<body class="sa-workspace sa-driver-page bg-slate-950 text-white min-h-screen">
+<body class="ds-body sa-workspace sa-driver-page sa-driver-reports">
 
-<div class="max-w-md mx-auto px-4 py-5">
-
-    <!-- HEADER -->
-    <div class="mb-5">
-
-        <div class="sa-page-heading flex items-start justify-between gap-3">
-            <div>
-                <h1 class="text-3xl font-black tracking-tight">Báo cáo sự cố</h1>
-                <p class="text-slate-400 text-sm mt-1">
-                    Gửi tình trạng xe hoặc sự cố trong lúc chạy
-                </p>
-            </div>
-
-            <div class="w-12 h-12 rounded-2xl bg-red-600/20 border border-red-500/30 flex items-center justify-center text-red-400">
-                <span class="material-icons-round">report_problem</span>
-            </div>
+<main class="sa-driver-journey">
+    <header class="sa-page-heading sa-journey-heading">
+        <div>
+            <h1>Báo cáo sự cố</h1>
+            <p>Gửi tình trạng xe hoặc sự cố trong lúc chạy</p>
         </div>
-    </div>
+        <span class="material-icons-round sa-journey-emblem sa-report-emblem" aria-hidden="true">report_problem</span>
+    </header>
 
-    <!-- FORM -->
-    <section class="bg-slate-900 border border-slate-800 rounded-[28px] p-5 shadow-xl mb-6">
-        <h2 class="text-lg font-bold mb-4">Tạo báo cáo mới</h2>
+    <div class="sa-report-layout">
+        <section class="ds-card sa-report-form">
+            <h2>Tạo báo cáo mới</h2>
 
-        <div class="space-y-4">
             <div>
-                <label class="text-xs text-slate-400 font-bold uppercase">Tiêu đề</label>
-                <input id="tieu_de"
-                       class="w-full mt-1 p-4 rounded-2xl bg-slate-800 border border-slate-700 outline-none focus:border-cyan-500"
-                       placeholder="VD: Xe bị hết xăng">
+                <label class="ds-field__label" for="tieu_de">Tiêu đề</label>
+                <input id="tieu_de" class="ds-input" placeholder="VD: Xe bị hết xăng">
             </div>
 
             <div>
-                <label class="text-xs text-slate-400 font-bold uppercase">Loại sự cố</label>
-                <select id="loai_su_co"
-                        class="w-full mt-1 p-4 rounded-2xl bg-slate-800 border border-slate-700 outline-none focus:border-cyan-500">
+                <label class="ds-field__label" for="loai_su_co">Loại sự cố</label>
+                <select id="loai_su_co" class="ds-select">
                     <option value="HU_XE">Hư xe</option>
                     <option value="HET_XANG">Hết xăng</option>
                     <option value="TAI_NAN">Tai nạn</option>
@@ -57,58 +43,52 @@
             </div>
 
             <div>
-                <label class="text-xs text-slate-400 font-bold uppercase">Nội dung</label>
-                <textarea id="noi_dung"
-                          class="w-full mt-1 p-4 rounded-2xl bg-slate-800 border border-slate-700 outline-none focus:border-cyan-500 resize-none"
-                          rows="5"
+                <label class="ds-field__label" for="noi_dung">Nội dung</label>
+                <textarea id="noi_dung" class="ds-input" rows="5"
                           placeholder="Mô tả ngắn gọn sự cố bạn đang gặp..."></textarea>
             </div>
 
-            <button id="sendBtn"
-                    onclick="guiBaoCao()"
-                    class="w-full bg-red-600 hover:bg-red-700 active:scale-[0.99] transition p-4 rounded-2xl font-bold shadow-lg shadow-red-600/10 flex items-center justify-center gap-2">
-                <span class="material-icons-round">send</span>
+            <button id="sendBtn" onclick="guiBaoCao()" type="button" class="ds-btn ds-btn--primary ds-btn--block">
+                <span class="material-icons-round" aria-hidden="true">send</span>
                 Gửi báo cáo
             </button>
 
-            <p id="msg" class="text-center text-sm min-h-[20px]"></p>
-        </div>
-    </section>
+            <p id="msg" role="status"></p>
+        </section>
 
-    <!-- SUMMARY -->
-    <div class="grid grid-cols-3 gap-3 mb-5">
-        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-4 text-center">
-            <p class="text-xs text-slate-400">Tổng</p>
-            <h2 id="totalReports" class="text-2xl font-black mt-1">0</h2>
-        </div>
+        <section class="sa-journey-history">
+            <dl class="sa-journey-summary">
+                <div class="ds-card">
+                    <dt><span class="material-icons-round" aria-hidden="true">assignment</span>Tổng báo cáo</dt>
+                    <dd id="totalReports" class="tabular-nums">0</dd>
+                </div>
+                <div class="ds-card sa-report-summary-pending">
+                    <dt><span class="material-icons-round" aria-hidden="true">hourglass_empty</span>Chờ xử lý</dt>
+                    <dd id="pendingReports" class="tabular-nums">0</dd>
+                </div>
+                <div class="ds-card sa-report-summary-done">
+                    <dt><span class="material-icons-round" aria-hidden="true">check_circle</span>Đã xử lý</dt>
+                    <dd id="doneReports" class="tabular-nums">0</dd>
+                </div>
+            </dl>
 
-        <div class="rounded-2xl bg-yellow-600/10 border border-yellow-500/30 p-4 text-center">
-            <p class="text-xs text-yellow-300">Chờ xử lý</p>
-            <h2 id="pendingReports" class="text-2xl font-black mt-1 text-yellow-300">0</h2>
-        </div>
+            <div class="sa-journey-card-head">
+                <h2>Lịch sử báo cáo</h2>
+                <div class="sa-journey-filter">
+                    <label for="statusFilter">Trạng thái</label>
+                    <select id="statusFilter" onchange="filterReports()" class="ds-select">
+                        <option value="">Tất cả</option>
+                        <option value="CHO_XU_LY">Chờ xử lý</option>
+                        <option value="DANG_XU_LY">Đang xử lý</option>
+                        <option value="DA_XU_LY">Đã xử lý</option>
+                    </select>
+                </div>
+            </div>
 
-        <div class="rounded-2xl bg-green-600/10 border border-green-500/30 p-4 text-center">
-            <p class="text-xs text-green-300">Đã xử lý</p>
-            <h2 id="doneReports" class="text-2xl font-black mt-1 text-green-300">0</h2>
-        </div>
+            <div id="reports" class="sa-safety-results"></div>
+        </section>
     </div>
-
-    <div class="flex items-center justify-between mb-3">
-        <h2 class="text-xl font-black">Lịch sử báo cáo</h2>
-
-        <select id="statusFilter"
-                onchange="filterReports()"
-                class="p-2 rounded-xl bg-slate-900 border border-slate-800 text-sm outline-none">
-            <option value="">Tất cả</option>
-            <option value="CHO_XU_LY">Chờ xử lý</option>
-            <option value="DANG_XU_LY">Đang xử lý</option>
-            <option value="DA_XU_LY">Đã xử lý</option>
-        </select>
-    </div>
-
-    <div id="reports" class="space-y-3"></div>
-
-</div>
+</main>
 
 
 {% include 'shared/driver_navigation.html' %}
@@ -228,7 +208,7 @@ async function loadReports() {
     const box = document.getElementById("reports");
 
     box.innerHTML = `
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 text-slate-400">
+        <div class="ds-card sa-journey-empty sa-safety-empty">
             Đang tải báo cáo...
         </div>
     `;
@@ -243,7 +223,7 @@ async function loadReports() {
 
     } catch (error) {
         box.innerHTML = `
-            <div class="bg-red-600/10 border border-red-500/30 rounded-3xl p-5 text-red-300">
+            <div class="ds-card sa-journey-empty sa-safety-empty sa-report-error">
                 Không thể tải lịch sử báo cáo.
             </div>
         `;
@@ -256,12 +236,12 @@ function renderReports(rows) {
 
     if (!rows || rows.length === 0) {
         box.innerHTML = `
-            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 text-center">
-                <div class="w-14 h-14 mx-auto rounded-2xl bg-cyan-600/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mb-3">
-                    <span class="material-icons-round text-3xl">assignment</span>
+            <div class="ds-card sa-journey-empty sa-safety-empty">
+                <div class="sa-journey-emblem">
+                    <span class="material-icons-round">assignment</span>
                 </div>
-                <h2 class="font-bold text-lg">Chưa có báo cáo</h2>
-                <p class="text-slate-400 text-sm mt-1">
+                <h2 class="sa-safety-card-title">Chưa có báo cáo</h2>
+                <p class="sa-journey-meta">
                     Khi bạn gửi báo cáo, lịch sử sẽ hiển thị tại đây.
                 </p>
             </div>
@@ -273,39 +253,39 @@ function renderReports(rows) {
         const style = statusStyle(item.trang_thai);
 
         box.innerHTML += `
-            <div class="report-card rounded-3xl p-5 border ${style.card} shadow-lg"
+            <div class="report-card ds-card sa-safety-card sa-report-card ${style.card}"
                  data-status="${UI.escHtml(item.trang_thai || "")}">
-                <div class="flex justify-between items-start gap-3 mb-4">
-                    <div class="flex items-center gap-3">
-                        <div class="w-12 h-12 rounded-2xl bg-slate-950/40 border border-slate-700 flex items-center justify-center">
+                <div class="sa-journey-card-head">
+                    <div class="sa-report-title">
+                        <div class="sa-journey-emblem">
                             <span class="material-icons-round">${style.icon}</span>
                         </div>
 
                         <div>
-                            <h2 class="font-black text-lg">${UI.escHtml(item.tieu_de || "Không có tiêu đề")}</h2>
-                            <p class="text-sm text-slate-400">${UI.escHtml(reportTypeText(item.loai_su_co))}</p>
+                            <h2 class="sa-safety-card-title">${UI.escHtml(item.tieu_de || "Không có tiêu đề")}</h2>
+                            <p class="sa-journey-meta">${UI.escHtml(reportTypeText(item.loai_su_co))}</p>
                         </div>
                     </div>
 
-                    <span class="px-3 py-1 rounded-full text-xs font-bold ${style.badge}">
+                    <span class="ds-badge sa-report-badge ${style.badge}">
                         ${UI.escHtml(style.text)}
                     </span>
                 </div>
 
-                <div class="mb-4 bg-slate-950/40 border border-slate-800 rounded-2xl p-4">
-                    <p class="text-xs text-slate-400 uppercase font-bold mb-1">Nội dung</p>
-                    <p class="text-slate-200 leading-relaxed whitespace-pre-wrap">${UI.escHtml(item.noi_dung || "Không có nội dung")}</p>
+                <div class="sa-safety-note">
+                    <p class="sa-safety-note-label">Nội dung</p>
+                    <p class="sa-report-copy">${UI.escHtml(item.noi_dung || "Không có nội dung")}</p>
                 </div>
 
                 ${item.phan_hoi_quan_ly ? `
-                    <div class="mb-4 bg-green-600/10 border border-green-500/30 rounded-2xl p-4">
-                        <p class="text-xs text-green-300 uppercase font-bold mb-1">Phản hồi quản lý</p>
-                        <p class="text-green-100 leading-relaxed whitespace-pre-wrap">${UI.escHtml(item.phan_hoi_quan_ly)}</p>
+                    <div class="sa-safety-note sa-report-response">
+                        <p class="sa-safety-note-label">Phản hồi quản lý</p>
+                        <p class="sa-report-copy">${UI.escHtml(item.phan_hoi_quan_ly)}</p>
                     </div>
                 ` : ""}
 
-                <div class="text-xs text-slate-500 flex items-center gap-1">
-                    <span class="material-icons-round text-base">schedule</span>
+                <div class="sa-journey-meta sa-report-date tabular-nums">
+                    <span class="material-icons-round">schedule</span>
                     ${UI.escHtml(item.created_at || "Không rõ thời gian")}
                 </div>
             </div>

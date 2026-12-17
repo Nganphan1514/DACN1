@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="theme-color" content="#14211B">
+    <meta name="theme-color" content="#090D16">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lịch trình & Chuyến đi · Sleep Alert</title>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -11,104 +11,108 @@
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
     <script src="/static/js/ui-kit.js"></script>
 </head>
-<body class="sa-workspace sa-driver-page v4-body min-h-screen">
+<body class="ds-body sa-workspace sa-driver-page sa-driver-schedules">
 
-<div class="max-w-md mx-auto px-4 py-5">
-    <!-- HEADER -->
-    <div class="sa-page-heading flex items-center justify-between mb-5">
+<main class="sa-driver-journey">
+    <header class="sa-page-heading sa-journey-heading">
         <div>
-            <h1 class="text-2xl font-extrabold tracking-tight">Lịch trình & Chuyến đi</h1>
-            <p class="text-slate-400 text-xs mt-0.5">Xác nhận → Checklist 6 mục → Khởi hành</p>
+            <h1>Lịch chạy</h1>
+            <p>Xác nhận → Checklist 6 mục → Khởi hành</p>
         </div>
-        <a href="/driver/notifications?tai_xe_id={{ tai_xe_id }}" aria-label="Thông báo" class="w-11 h-11 rounded-2xl v4-surface flex items-center justify-center text-slate-200 hover:border-sky-500/40">
-            <span class="material-icons-round text-xl">notifications_none</span>
+        <a href="/driver/notifications?tai_xe_id={{ tai_xe_id }}" aria-label="Thông báo" class="ds-btn v4-surface sa-journey-icon-btn">
+            <span class="material-icons-round" aria-hidden="true">notifications_none</span>
         </a>
-    </div>
+    </header>
 
-    <!-- CAMERA STATUS BANNER -->
-    <div id="cameraBanner" class="mb-4 p-4 rounded-2xl v4-surface text-xs text-slate-300">
+    <div id="cameraBanner" class="ds-card" role="status">
         Đang kiểm tra trạng thái Camera Cabin...
     </div>
 
-    <!-- ACTIVE TRIP HERO -->
-    <div id="activeTripBox" class="hidden mb-5 p-4 rounded-2xl v4-elevated border-emerald-500/40 space-y-2">
-        <div class="flex justify-between items-center">
-            <span class="text-[11px] font-extrabold text-emerald-400 flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> CHUYẾN ĐANG CHẠY
+    <section id="activeTripBox" class="ds-card sa-journey-trip hidden" aria-labelledby="activeTripHeading">
+        <div class="sa-journey-card-head">
+            <span id="activeTripHeading" class="ds-badge ds-badge--safe">
+                <span class="material-icons-round" aria-hidden="true">directions_car</span> CHUYẾN ĐANG CHẠY
             </span>
-            <span id="activeTripId" class="text-xs text-slate-300 tabular-nums font-bold"></span>
+            <span id="activeTripId" class="sa-journey-meta tabular-nums"></span>
         </div>
-        <p id="activeTripRoute" class="text-base font-extrabold text-white"></p>
-        <p id="activeTripMeta" class="text-xs text-slate-400 tabular-nums"></p>
-        <button onclick="openCompleteTripConfirm()" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold mt-1">
+        <p id="activeTripRoute"></p>
+        <p id="activeTripMeta" class="sa-journey-meta tabular-nums"></p>
+        <button onclick="openCompleteTripConfirm()" class="ds-btn ds-btn--danger sa-journey-trip-end">
             Kết thúc chuyến đi (khi xe đã dừng an toàn)
         </button>
-    </div>
+    </section>
 
-    <div class="flex items-center justify-between gap-3 mb-3">
-        <h2 class="text-base font-bold">Lịch được phân công</h2>
-        <a class="text-sm text-cyan-300 underline" href="/driver/history?tai_xe_id={{ tai_xe_id }}">Lịch sử chạy</a>
-    </div>
-    <!-- SCHEDULES LIST -->
-    <div class="sa-schedule-scroll space-y-3.5" role="region" aria-label="Lịch được phân công" tabindex="0">
-        {% if not schedules %}
-        <div class="p-8 rounded-2xl v4-surface text-center text-slate-400 text-sm">
-            Chưa có lịch chạy nào được phân công.
+    <section class="sa-journey-schedules">
+        <div class="sa-journey-card-head">
+            <h2>Lịch được phân công</h2>
+            <a class="ds-btn sa-journey-history-link" href="/driver/history?tai_xe_id={{ tai_xe_id }}">
+                <span class="material-icons-round" aria-hidden="true">history</span> Lịch sử chạy
+            </a>
         </div>
-        {% endif %}
-
-        {% for item in schedules %}
-        {% set st = (item.trang_thai or 'CHO_XAC_NHAN')|upper %}
-        {% set done1 = st in ['DA_XAC_NHAN', 'DANG_THUC_HIEN', 'HOAN_THANH'] %}
-        {% set done3 = st in ['DANG_THUC_HIEN', 'HOAN_THANH'] %}
-        <div class="p-4 rounded-2xl v4-surface space-y-3">
-            <div class="flex justify-between items-start gap-2">
-                <h3 class="font-bold text-base leading-snug">{{ item.tuyen_duong or 'Chưa rõ tuyến' }}</h3>
-                <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-sky-500/15 text-sky-300 whitespace-nowrap">{{ st }}</span>
-            </div>
-            <p class="text-xs text-slate-400 tabular-nums">
-                Xe <b class="text-slate-200">{{ item.bien_so or 'N/A' }}</b> • Lịch #{{ item.id }} • {{ item.gio_bat_dau or 'N/A' }}
-            </p>
-
-            {% if st not in ['DA_HUY', 'BI_TU_CHOI'] %}
-            <!-- MINI 3-STEP STEPPER -->
-            <div class="flex items-center justify-between px-2 pt-1 text-[10px] font-semibold">
-                <div class="flex flex-col items-center gap-1">
-                    <span class="w-6 h-6 rounded-full flex items-center justify-center font-bold {{ 'bg-emerald-500 text-slate-950' if done1 else 'bg-white/10 text-slate-400' }}">{{ '✓' if done1 else '1' }}</span>
-                    <span class="{{ 'text-white' if done1 else 'text-slate-500' }}">Xác nhận</span>
-                </div>
-                <div class="flex-1 h-px bg-white/10 mx-2 mb-4"></div>
-                <div class="flex flex-col items-center gap-1">
-                    <span id="chk-step-{{ item.id }}" class="w-6 h-6 rounded-full flex items-center justify-center font-bold {{ 'bg-emerald-500 text-slate-950' if done3 else 'bg-white/10 text-slate-400' }}">{{ '✓' if done3 else '2' }}</span>
-                    <span class="text-slate-400">Checklist</span>
-                </div>
-                <div class="flex-1 h-px bg-white/10 mx-2 mb-4"></div>
-                <div class="flex flex-col items-center gap-1">
-                    <span class="w-6 h-6 rounded-full flex items-center justify-center font-bold {{ 'bg-emerald-500 text-slate-950' if done3 else 'bg-white/10 text-slate-400' }}">{{ '✓' if done3 else '3' }}</span>
-                    <span class="{{ 'text-white' if done3 else 'text-slate-500' }}">Khởi hành</span>
-                </div>
+        <div class="sa-schedule-scroll sa-journey-schedule-list" role="region" aria-label="Lịch được phân công" tabindex="0">
+            {% if not schedules %}
+            <div class="ds-card sa-journey-empty">
+                <span class="material-icons-round sa-journey-emblem" aria-hidden="true">event_busy</span>
+                Chưa có lịch chạy nào được phân công.
             </div>
             {% endif %}
 
-            <div class="flex flex-wrap gap-2 pt-1">
-                {% if st in ['CHO_XAC_NHAN', 'SAP_CHAY'] %}
-                <button onclick="confirmSchedule({{ item.id }})" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">Xác nhận lịch</button>
-                <button onclick="openRejectDrawer({{ item.id }})" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold">Từ chối</button>
+            {% for item in schedules %}
+            {% set st = (item.trang_thai or 'CHO_XAC_NHAN')|upper %}
+            {% set done1 = st in ['DA_XAC_NHAN', 'DANG_THUC_HIEN', 'HOAN_THANH'] %}
+            {% set done3 = st in ['DANG_THUC_HIEN', 'HOAN_THANH'] %}
+            <article class="ds-card sa-journey-schedule">
+                <div class="sa-journey-card-head">
+                    <h3>{{ item.tuyen_duong or 'Chưa rõ tuyến' }}</h3>
+                    <span class="ds-badge ds-badge--info">
+                        <span class="material-icons-round" aria-hidden="true">event</span>{{ st }}
+                    </span>
+                </div>
+                <p class="sa-journey-meta tabular-nums">
+                    <span>Xe <b>{{ item.bien_so or 'N/A' }}</b></span>
+                    <span>Lịch #{{ item.id }}</span>
+                    <span>{{ item.gio_bat_dau or 'N/A' }}</span>
+                </p>
+
+                {% if st not in ['DA_HUY', 'BI_TU_CHOI'] %}
+                <ol class="sa-journey-steps" aria-label="Các bước chuẩn bị">
+                    <li class="sa-journey-step">
+                        <span class="{{ 'bg-emerald-500 text-slate-950' if done1 else 'bg-white/10 text-slate-400' }}">{{ '✓' if done1 else '1' }}</span>
+                        <span class="{{ 'text-white' if done1 else 'text-slate-500' }}">Xác nhận</span>
+                    </li>
+                    <li class="sa-journey-step">
+                        <span id="chk-step-{{ item.id }}" class="{{ 'bg-emerald-500 text-slate-950' if done3 else 'bg-white/10 text-slate-400' }}">{{ '✓' if done3 else '2' }}</span>
+                        <span>Checklist</span>
+                    </li>
+                    <li class="sa-journey-step">
+                        <span class="{{ 'bg-emerald-500 text-slate-950' if done3 else 'bg-white/10 text-slate-400' }}">{{ '✓' if done3 else '3' }}</span>
+                        <span class="{{ 'text-white' if done3 else 'text-slate-500' }}">Khởi hành</span>
+                    </li>
+                </ol>
                 {% endif %}
 
-                {% if st in ['DA_XAC_NHAN', 'SAP_CHAY'] %}
-                <button onclick="openChecklistDrawer({{ item.id }})" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-bold">Checklist xe (6 mục)</button>
-                <button onclick="startTrip({{ item.id }})" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold">Bắt đầu chuyến</button>
-                {% endif %}
+                <div class="sa-journey-schedule-actions">
+                    {% if st in ['CHO_XAC_NHAN', 'SAP_CHAY'] %}
+                    <button onclick="confirmSchedule({{ item.id }})" class="ds-btn ds-btn--primary">Xác nhận lịch</button>
+                    <button onclick="openRejectDrawer({{ item.id }})" class="ds-btn sa-journey-reject">Từ chối</button>
+                    {% endif %}
 
-                {% if st in ['CHO_XAC_NHAN', 'DA_XAC_NHAN', 'SAP_CHAY'] %}
-                <button onclick="openChangeDrawer({{ item.id }})" class="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-semibold">Gửi yêu cầu đổi lịch / đổi xe</button>
-                {% endif %}
-            </div>
+                    {% if st in ['DA_XAC_NHAN', 'SAP_CHAY'] %}
+                    <button onclick="openChecklistDrawer({{ item.id }})" class="ds-btn">
+                        <span class="material-icons-round" aria-hidden="true">fact_check</span>Checklist xe (6 mục)
+                    </button>
+                    <button onclick="startTrip({{ item.id }})" class="ds-btn ds-btn--primary">Bắt đầu chuyến</button>
+                    {% endif %}
+
+                    {% if st in ['CHO_XAC_NHAN', 'DA_XAC_NHAN', 'SAP_CHAY'] %}
+                    <button onclick="openChangeDrawer({{ item.id }})" class="ds-btn sa-journey-change">Gửi yêu cầu đổi lịch / đổi xe</button>
+                    {% endif %}
+                </div>
+            </article>
+            {% endfor %}
         </div>
-        {% endfor %}
-    </div>
-</div>
+    </section>
+</main>
 
 
 {% include 'shared/driver_navigation.html' %}
@@ -192,7 +196,7 @@ function openChangeDrawer(id) {
                     <label class="block text-xs font-semibold text-slate-300 mb-1.5">Lý do chi tiết (bắt buộc)</label>
                     <textarea id="chg-reason" rows="4" placeholder="Nhập lý do..." class="w-full p-3 rounded-xl bg-[#090d16] border border-white/15 text-sm text-white"></textarea>
                 </div>
-                <button onclick="submitChangeReq(${id})" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm">Gửi yêu cầu</button>
+                <button onclick="submitChangeReq(${id})" class="ds-btn ds-btn--primary ds-btn--block">Gửi yêu cầu</button>
             </div>
         `,
     });
@@ -219,7 +223,7 @@ async function openChecklistDrawer(lichId) {
     items.forEach(x => { chkState[x.ma_hang_muc] = "DAT"; });
 
     const rowsHtml = items.map(x => `
-        <div class="p-3 rounded-xl bg-[#090d16] border border-white/[0.08] flex items-center justify-between gap-2">
+        <div class="sa-journey-checklist-row">
             <span class="text-xs font-semibold text-slate-200">${UI.escHtml(x.ten_hang_muc)}</span>
             <div class="flex gap-1.5 shrink-0">
                 <button type="button" id="btn-ok-${x.ma_hang_muc}" onclick="setChk('${x.ma_hang_muc}','DAT')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">✓ Đạt</button>
@@ -235,7 +239,7 @@ async function openChecklistDrawer(lichId) {
             <div class="space-y-3">
                 ${rowsHtml}
                 <textarea id="chk-note" rows="3" placeholder="Ghi chú (bắt buộc nếu có mục Lỗi)..." class="w-full p-3 rounded-xl bg-[#090d16] border border-white/15 text-xs text-white"></textarea>
-                <button onclick="submitChecklist(${lichId})" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm">Xác nhận Checklist</button>
+                <button onclick="submitChecklist(${lichId})" class="ds-btn ds-btn--primary ds-btn--block">Xác nhận Checklist</button>
             </div>
         `,
     });

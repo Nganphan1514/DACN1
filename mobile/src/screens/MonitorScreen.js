@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { apiRequest, getApiBaseUrl } from "../config/api";
@@ -31,6 +32,8 @@ import {
   createOfflineMonitorEngine,
   isTemporaryServerFailure,
 } from "../services/offlineMonitorEngine";
+import { Text } from "../theme/Typography";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 
 const VOICE_COOLDOWN_MS = 6000;
 const OFFLINE_DROWSY_ALARM_COOLDOWN_MS = 4000;
@@ -316,15 +319,18 @@ export default function MonitorScreen() {
 
   if (!permission.granted) {
     return (
-      <View style={styles.centerBox}>
-        <Text style={styles.title}>Cần quyền Camera</Text>
-        <Text style={styles.sub}>
-          Chế độ giám sát dự phòng cần mở camera trước điện thoại để phát hiện buồn ngủ khi camera trên xe gặp sự cố (hỗ trợ cả chế độ ngoại tuyến khi mất mạng).
-        </Text>
-        <TouchableOpacity style={styles.startBtn} onPress={requestPermission}>
-          <Text style={styles.btnText}>CẤP QUYỀN CAMERA</Text>
-        </TouchableOpacity>
-      </View>
+      <ScrollView style={styles.container} contentContainerStyle={styles.centerBox}>
+        <View style={styles.permissionCard}>
+          <Ionicons name="videocam-outline" size={32} color={COLORS.info} />
+          <Text style={styles.title} accessibilityRole="header">Cần quyền camera</Text>
+          <Text style={styles.sub}>
+            Chế độ giám sát dự phòng cần mở camera trước điện thoại để phát hiện buồn ngủ khi camera trên xe gặp sự cố (hỗ trợ cả chế độ ngoại tuyến khi mất mạng).
+          </Text>
+          <TouchableOpacity style={styles.startBtn} onPress={requestPermission} accessibilityRole="button">
+            <Text style={styles.btnText}>Cấp quyền camera</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
     );
   }
 
@@ -334,7 +340,7 @@ export default function MonitorScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.headerRow}>
-        <Text style={styles.header}>Giám sát AI dự phòng</Text>
+        <Text style={styles.title} accessibilityRole="header">Giám sát AI dự phòng</Text>
         <View style={styles.headerActions}>
           <View
             style={[
@@ -342,6 +348,11 @@ export default function MonitorScreen() {
               isOfflineMode ? styles.modeBadgeOffline : styles.modeBadgeOnline,
             ]}
           >
+            <Ionicons
+              name={isOfflineMode ? "cloud-offline-outline" : "cloud-done-outline"}
+              size={16}
+              color={COLORS.textPrimary}
+            />
             <Text style={styles.modeBadgeText}>
               {isOfflineMode ? "OFFLINE" : "ONLINE"}
             </Text>
@@ -349,258 +360,214 @@ export default function MonitorScreen() {
           <TouchableOpacity
             style={styles.testAudioBtn}
             onPress={triggerSpeakerSelfTest}
+            accessibilityRole="button"
           >
-            <Text style={styles.testAudioText}>🔊 Thử loa</Text>
+            <Ionicons name="volume-high-outline" size={18} color={COLORS.info} />
+            <Text style={styles.testAudioText}>Thử loa</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      <View style={[styles.cameraWrap, { borderColor: statusColor }]}>
-        <CameraView ref={cameraRef} style={styles.camera} facing="front" />
-        <View style={[styles.statusPill, { backgroundColor: statusColor }]}>
-          <Text style={styles.statusPillText}>
-            {isOfflineMode ? `${result.status} (OFFLINE)` : result.status}
-          </Text>
+      <ScrollView style={styles.body} contentContainerStyle={styles.content} removeClippedSubviews={false}>
+        <View style={[styles.cameraWrap, { borderColor: statusColor }]}>
+          <CameraView ref={cameraRef} style={styles.camera} facing="front" />
+          <View style={[styles.statusPill, { borderColor: statusColor }]}>
+            <Ionicons name="pulse-outline" size={18} color={statusColor} />
+            <Text style={[styles.statusPillText, { color: statusColor }]}>
+              {isOfflineMode ? `${result.status} (OFFLINE)` : result.status}
+            </Text>
+          </View>
+
+          {checkActive ? (
+            <View style={styles.offlineCheckOverlay}>
+              <Text style={styles.offlineCheckTitle}>
+                ⚠️ KIỂM TRA TỈNH TÁO NGOẠI TUYẾN
+              </Text>
+              <Text style={styles.offlineCheckSub}>
+                {countdownSec > 0
+                  ? `Bấm xác nhận trong ${countdownSec} giây để tắt cảnh báo buồn ngủ`
+                  : "KHÔNG CÓ PHẢN HỒI! HÃY DỪNG XE NGHỈ NGƠI NGAY!"}
+              </Text>
+              <TouchableOpacity
+                style={styles.confirmAwakeBtn}
+                onPress={handleConfirmAwake}
+                accessibilityRole="button"
+              >
+                <Text style={styles.confirmAwakeText}>✋ TÔI ĐANG TỈNH TÁO</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
 
-        {checkActive ? (
-          <View style={styles.offlineCheckOverlay}>
-            <Text style={styles.offlineCheckTitle}>
-              ⚠️ KIỂM TRA TỈNH TÁO NGOẠI TUYẾN
+        {/* FATIGUE BAR */}
+        <View style={styles.panel}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.label}>
+              {isOfflineMode
+                ? "Mức độ mệt mỏi (Dự phòng cục bộ)"
+                : "Mức độ mệt mỏi (Fatigue)"}
             </Text>
-            <Text style={styles.offlineCheckSub}>
-              {countdownSec > 0
-                ? `Bấm xác nhận trong ${countdownSec} giây để tắt cảnh báo buồn ngủ`
-                : "KHÔNG CÓ PHẢN HỒI! HÃY DỪNG XE NGHỈ NGƠI NGAY!"}
+            <Text style={[styles.pctText, { color: statusColor }]}>
+              {fatiguePct.toFixed(0)}%
+            </Text>
+          </View>
+          <View
+            style={styles.barTrack}
+            accessibilityRole="progressbar"
+            accessibilityLabel="Mức độ mệt mỏi"
+            accessibilityValue={{ text: `${fatiguePct.toFixed(0)} phần trăm` }}
+          >
+            <View
+              style={[
+                styles.barFill,
+                { width: `${fatiguePct}%`, backgroundColor: statusColor },
+              ]}
+            />
+          </View>
+
+          <Text style={styles.metrics}>
+            {isOfflineMode
+              ? "Chế độ ngoại tuyến: Giám sát camera cục bộ + còi/giọng nói + kiểm tra tỉnh táo định kỳ"
+              : `EAR: ${Number(result.ear || 0).toFixed(2)} • MAR: ${Number(result.mar || 0).toFixed(2)} • Pitch: ${Number(result.pitch || 0).toFixed(1)}° • Yaw: ${Number(result.yaw || 0).toFixed(1)}°`}
+          </Text>
+
+          {result.reasons && result.reasons.length > 0 ? (
+            <Text style={[styles.reasons, { color: statusColor }]}>
+              Lý do: {result.reasons.join(", ")}
+            </Text>
+          ) : null}
+
+          {errorMsg ? <Text style={styles.err} accessibilityRole="alert">{errorMsg}</Text> : null}
+        </View>
+
+        {pendingOutboxCount > 0 ? (
+          <View style={styles.outboxBanner}>
+            <Text style={styles.outboxText}>
+              📦 Đang lưu tạm {pendingOutboxCount} cảnh báo ngoại tuyến
             </Text>
             <TouchableOpacity
-              style={styles.confirmAwakeBtn}
-              onPress={handleConfirmAwake}
+              style={styles.syncNowBtn}
+              onPress={() => trySyncOutbox({ announce: true })}
+              accessibilityRole="button"
             >
-              <Text style={styles.confirmAwakeText}>✋ TÔI ĐANG TỈNH TÁO</Text>
+              <Text style={styles.syncNowText}>Đồng bộ</Text>
             </TouchableOpacity>
           </View>
         ) : null}
-      </View>
 
-      {/* FATIGUE BAR */}
-      <View style={styles.panel}>
-        <View style={styles.rowBetween}>
-          <Text style={styles.label}>
-            {isOfflineMode
-              ? "Mức độ mệt mỏi (Dự phòng cục bộ)"
-              : "Mức độ mệt mỏi (Fatigue)"}
-          </Text>
-          <Text style={[styles.pctText, { color: statusColor }]}>
-            {fatiguePct.toFixed(0)}%
-          </Text>
-        </View>
-        <View style={styles.barTrack}>
-          <View
-            style={[
-              styles.barFill,
-              { width: `${fatiguePct}%`, backgroundColor: statusColor },
-            ]}
-          />
-        </View>
-
-        <Text style={styles.metrics}>
-          {isOfflineMode
-            ? "Chế độ ngoại tuyến: Giám sát camera cục bộ + còi/giọng nói + kiểm tra tỉnh táo định kỳ"
-            : `EAR: ${Number(result.ear || 0).toFixed(2)} • MAR: ${Number(result.mar || 0).toFixed(2)} • Pitch: ${Number(result.pitch || 0).toFixed(1)}° • Yaw: ${Number(result.yaw || 0).toFixed(1)}°`}
-        </Text>
-
-        {result.reasons && result.reasons.length > 0 ? (
-          <Text style={[styles.reasons, { color: statusColor }]}>
-            Lý do: {result.reasons.join(", ")}
-          </Text>
-        ) : null}
-
-        {errorMsg ? <Text style={styles.err}>{errorMsg}</Text> : null}
-      </View>
-
-      {pendingOutboxCount > 0 ? (
-        <View style={styles.outboxBanner}>
-          <Text style={styles.outboxText}>
-            📦 Đang lưu tạm {pendingOutboxCount} cảnh báo ngoại tuyến
-          </Text>
+        {nearestStop ? (
           <TouchableOpacity
-            style={styles.syncNowBtn}
-            onPress={() => trySyncOutbox({ announce: true })}
+            style={styles.restShortcutBtn}
+            onPress={() => openNavigationToStop(nearestStop)}
+            accessibilityRole="button"
           >
-            <Text style={styles.syncNowText}>Đồng bộ</Text>
+            <Ionicons name="navigate-outline" size={20} color={COLORS.caution} />
+            <Text style={styles.restShortcutText}>
+              Chỉ đường đến điểm nghỉ gần nhất: {nearestStop.name} ({nearestStop.distance_km} km)
+            </Text>
           </TouchableOpacity>
-        </View>
-      ) : null}
+        ) : null}
+      </ScrollView>
 
-      {nearestStop ? (
+      <View style={styles.actions}>
         <TouchableOpacity
-          style={styles.restShortcutBtn}
-          onPress={() => openNavigationToStop(nearestStop)}
+          style={[styles.startBtn, monitoring && styles.stopBtn]}
+          onPress={toggleMonitoring}
+          accessibilityRole="button"
         >
-          <Text style={styles.restShortcutText} numberOfLines={1}>
-            ⛽ Chỉ đường gần nhất: {nearestStop.name} ({nearestStop.distance_km} km)
+          <Ionicons name={monitoring ? "pause-outline" : "play-outline"} size={20} color={COLORS.textPrimary} />
+          <Text style={styles.btnText}>
+            {monitoring ? "Tạm dừng giám sát" : "Bắt đầu giám sát dự phòng"}
           </Text>
         </TouchableOpacity>
-      ) : null}
-
-      <TouchableOpacity
-        style={[styles.startBtn, monitoring && styles.stopBtn]}
-        onPress={toggleMonitoring}
-      >
-        <Text style={styles.btnText}>
-          {monitoring ? "TẠM DỪNG GIÁM SÁT" : "BẮT ĐẦU GIÁM SÁT DỰ PHÒNG"}
-        </Text>
-      </TouchableOpacity>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#020617", padding: 16 },
-  centerBox: {
-    flex: 1,
-    backgroundColor: "#020617",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
+  container: { flex: 1, backgroundColor: COLORS.bgCanvas },
+  body: { flex: 1 },
+  content: { paddingHorizontal: 16, paddingBottom: 12, gap: 10 },
+  centerBox: { flexGrow: 1, justifyContent: "center", padding: 16 },
+  permissionCard: {
+    alignSelf: "center", width: "100%", maxWidth: 440, alignItems: "center", gap: 12,
+    padding: 20, backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.card,
+    borderWidth: 1, borderColor: COLORS.borderElevated,
   },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
-    gap: 8,
-  },
-  header: { color: "#fff", fontSize: 19, fontWeight: "800", flexShrink: 1 },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 6 },
+  headerRow: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, gap: 6 },
+  title: { color: COLORS.textPrimary, ...TYPOGRAPHY.sectionTitle },
+  sub: { color: COLORS.textSecondary, ...TYPOGRAPHY.body, textAlign: "center" },
+  headerActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   modeBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
+    flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10,
+    paddingVertical: 5, borderRadius: RADIUS.pill,
   },
-  modeBadgeOnline: { backgroundColor: "#15803d" },
-  modeBadgeOffline: { backgroundColor: "#c2410c" },
-  modeBadgeText: { color: "#fff", fontSize: 11, fontWeight: "800" },
+  modeBadgeOnline: { backgroundColor: COLORS.safeDark },
+  modeBadgeOffline: { backgroundColor: COLORS.cautionDark },
+  modeBadgeText: { color: COLORS.textPrimary, ...TYPOGRAPHY.badge, fontWeight: "800" },
   testAudioBtn: {
-    backgroundColor: "#1e293b",
-    borderWidth: 1,
-    borderColor: "#334155",
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    minHeight: 48, flexDirection: "row", alignItems: "center", gap: 6,
+    backgroundColor: COLORS.surfaceElevated, borderWidth: 1, borderColor: COLORS.borderControl,
+    borderRadius: RADIUS.button, paddingHorizontal: 12, paddingVertical: 6,
   },
-  testAudioText: { color: "#e2e8f0", fontSize: 11, fontWeight: "700" },
-  title: { color: "#fff", fontSize: 20, fontWeight: "800", marginBottom: 10 },
-  sub: { color: "#94a3b8", textAlign: "center", marginBottom: 20, lineHeight: 20 },
+  testAudioText: { color: COLORS.textPrimary, ...TYPOGRAPHY.control },
   cameraWrap: {
-    flex: 1,
-    borderRadius: 22,
-    overflow: "hidden",
-    borderWidth: 2,
-    marginBottom: 12,
-    position: "relative",
+    minHeight: 240, backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.card,
+    borderWidth: 2, overflow: "hidden",
   },
   camera: { flex: 1 },
   statusPill: {
-    position: "absolute",
-    top: 12,
-    alignSelf: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 999,
+    position: "absolute", top: 8, left: 8, right: 8, alignSelf: "flex-start",
+    flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: COLORS.surfaceCard,
+    paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderRadius: RADIUS.pill,
   },
-  statusPillText: { color: "#fff", fontWeight: "900", fontSize: 13 },
+  statusPillText: { ...TYPOGRAPHY.control, flexShrink: 1 },
   offlineCheckOverlay: {
-    position: "absolute",
-    left: 12,
-    right: 12,
-    bottom: 12,
-    backgroundColor: "rgba(15, 23, 42, 0.94)",
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 2,
-    borderColor: "#f59e0b",
-    alignItems: "center",
+    position: "absolute", left: 8, right: 8, bottom: 8, padding: 12, gap: 6,
+    backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.input,
+    borderWidth: 2, borderColor: COLORS.caution, alignItems: "center",
   },
-  offlineCheckTitle: { color: "#fde047", fontSize: 13, fontWeight: "900" },
-  offlineCheckSub: {
-    color: "#f8fafc",
-    fontSize: 12,
-    textAlign: "center",
-    marginTop: 4,
-    marginBottom: 10,
-  },
+  offlineCheckTitle: { color: COLORS.caution, ...TYPOGRAPHY.control, textAlign: "center" },
+  offlineCheckSub: { color: COLORS.textPrimary, ...TYPOGRAPHY.body, textAlign: "center" },
   confirmAwakeBtn: {
-    width: "100%",
-    backgroundColor: "#16a34a",
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: "center",
+    width: "100%", minHeight: 48, backgroundColor: COLORS.safeDark,
+    borderRadius: RADIUS.button, padding: 8, alignItems: "center", justifyContent: "center",
   },
-  confirmAwakeText: { color: "#fff", fontWeight: "900", fontSize: 14 },
+  confirmAwakeText: { color: COLORS.textPrimary, ...TYPOGRAPHY.control, textAlign: "center" },
   panel: {
-    backgroundColor: "#0f172a",
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#1e293b",
-    marginBottom: 10,
+    backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.card, padding: 12, gap: 8,
+    borderWidth: 1, borderColor: COLORS.borderElevated,
   },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  label: { color: "#cbd5e1", fontSize: 12, fontWeight: "700" },
-  pctText: { fontSize: 15, fontWeight: "900" },
-  barTrack: {
-    height: 10,
-    backgroundColor: "#1e293b",
-    borderRadius: 999,
-    overflow: "hidden",
-    marginTop: 8,
-  },
-  barFill: { height: "100%", borderRadius: 999 },
-  metrics: { color: "#94a3b8", fontSize: 11, marginTop: 8 },
-  reasons: { fontSize: 12, fontWeight: "700", marginTop: 6 },
-  err: { color: "#fbbf24", fontSize: 12, marginTop: 6 },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  label: { color: COLORS.textSecondary, ...TYPOGRAPHY.control, flexShrink: 1 },
+  pctText: { ...TABULAR_NUMS, ...TYPOGRAPHY.sectionTitle },
+  barTrack: { height: 8, backgroundColor: COLORS.surfaceElevated, borderRadius: RADIUS.pill, overflow: "hidden" },
+  barFill: { height: "100%", borderRadius: RADIUS.pill },
+  metrics: { ...TABULAR_NUMS, ...TYPOGRAPHY.body, color: COLORS.textSecondary },
+  reasons: { ...TYPOGRAPHY.control },
+  err: { color: COLORS.danger, ...TYPOGRAPHY.body },
   outboxBanner: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: "#1e293b",
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: "#475569",
+    flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8,
+    backgroundColor: COLORS.surfaceElevated, borderRadius: RADIUS.input,
+    padding: 10, borderWidth: 1, borderColor: COLORS.borderControl,
   },
-  outboxText: { color: "#fde68a", fontSize: 12, fontWeight: "700", flex: 1 },
+  outboxText: { ...TABULAR_NUMS, ...TYPOGRAPHY.control, color: COLORS.caution, flex: 1 },
   syncNowBtn: {
-    backgroundColor: "#0284c7",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    marginLeft: 8,
+    minHeight: 48, justifyContent: "center", backgroundColor: COLORS.primaryDark,
+    paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS.button,
   },
-  syncNowText: { color: "#fff", fontSize: 12, fontWeight: "800" },
+  syncNowText: { color: COLORS.textPrimary, ...TYPOGRAPHY.control },
+  actions: { paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderTopColor: COLORS.borderSubtle },
   startBtn: {
-    backgroundColor: "#16a34a",
-    borderRadius: 16,
-    padding: 15,
-    alignItems: "center",
+    minHeight: 48, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center",
+    backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.button, paddingHorizontal: 14, paddingVertical: 10,
   },
-  stopBtn: {
-    backgroundColor: "#dc2626",
-  },
-  btnText: { color: "#fff", fontWeight: "800", letterSpacing: 0.5 },
+  stopBtn: { backgroundColor: COLORS.dangerDark },
+  btnText: { ...TYPOGRAPHY.control, color: COLORS.textPrimary, fontWeight: "700", flexShrink: 1, textAlign: "center" },
   restShortcutBtn: {
-    backgroundColor: "#0f172a",
-    borderWidth: 1,
-    borderColor: "#f59e0b",
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginBottom: 10,
-    alignItems: "center",
+    minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, padding: 10,
+    backgroundColor: COLORS.cautionTint, borderColor: COLORS.caution, borderWidth: 1, borderRadius: RADIUS.button,
   },
-  restShortcutText: { color: "#fde68a", fontSize: 12.5, fontWeight: "700" },
+  restShortcutText: { ...TABULAR_NUMS, ...TYPOGRAPHY.body, color: COLORS.caution, flex: 1 },
 });

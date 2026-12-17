@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="theme-color" content="#14211B">
+    <meta name="theme-color" content="#090D16">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quản lý báo cáo sự cố · Sleep Alert</title>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -11,61 +11,58 @@
     <script src="{{ url_for('static', filename='js/ui-kit.js') }}"></script>
 </head>
 
-<body class="ds-body sa-workspace bg-slate-950 text-white min-h-screen">
+<body class="ds-body sa-workspace">
 
 <div class="ds-shell">
     {% include 'shared/admin_navigation.html' %}
     <div class="sa-admin-content">
 
-<main class="max-w-7xl mx-auto p-6">
+<main class="sa-admin-page sa-admin-page--reports">
+    <header class="sa-admin-heading">
+        <div>
+            <h1>Báo cáo sự cố</h1>
+            <p>Theo dõi và xử lý báo cáo do tài xế gửi lên hệ thống</p>
+        </div>
+    </header>
 
-    <div class="sa-page-heading mb-6">
-        <h1 class="text-3xl font-black">Báo cáo sự cố</h1>
-        <p class="text-slate-400 mt-1">Theo dõi và xử lý báo cáo do tài xế gửi lên hệ thống</p>
+    <dl class="sa-admin-metrics" aria-label="Số liệu chính">
+        <div class="sa-admin-metric sa-admin-metric--info">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l3 3v15H6zM14 3v5h4m-9 5h6m-6 4h6"/></svg><span>Tổng báo cáo</span></dt>
+            <dd id="totalReports" class="tabular-nums">0</dd>
+        </div>
+        <div class="sa-admin-metric sa-admin-metric--caution">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2"/></svg><span>Chờ xử lý</span></dt>
+            <dd id="pendingReports" class="tabular-nums">0</dd>
+        </div>
+        <div class="sa-admin-metric sa-admin-metric--info">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2"/></svg><span>Đang xử lý</span></dt>
+            <dd id="processingReports" class="tabular-nums">0</dd>
+        </div>
+        <div class="sa-admin-metric sa-admin-metric--safe">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-13 0 2.5 2.5L16 9"/></svg><span>Đã xử lý</span></dt>
+            <dd id="doneReports" class="tabular-nums">0</dd>
+        </div>
+    </dl>
+
+    <div class="sa-admin-filter">
+        <div>
+            <label class="ds-field__label" for="searchReport">Tìm kiếm</label>
+            <div class="sa-admin-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.5 4.5L21 21"/></svg>
+                <input id="searchReport" onkeyup="filterReports()" placeholder="Tiêu đề, loại sự cố hoặc biển số" class="ds-input">
+            </div>
+        </div>
+        <div>
+            <label for="statusFilter" class="ds-field__label">Trạng thái báo cáo</label>
+            <select id="statusFilter" onchange="filterReports()" class="ds-select">
+                <option value="">Tất cả trạng thái</option>
+                <option value="CHO_XU_LY">Chờ xử lý</option>
+                <option value="DANG_XU_LY">Đang xử lý</option>
+                <option value="DA_XU_LY">Đã xử lý</option>
+            </select>
+        </div>
     </div>
-
-    <div class="sa-metrics grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-            <p class="text-slate-400 text-sm">📋 Tổng báo cáo</p>
-            <h2 id="totalReports" class="text-4xl font-black mt-2">0</h2>
-        </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-            <p class="text-slate-400 text-sm">🟡 Chờ xử lý</p>
-            <h2 id="pendingReports" class="text-4xl font-black mt-2 text-yellow-400">0</h2>
-        </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-            <p class="text-slate-400 text-sm">🔵 Đang xử lý</p>
-            <h2 id="processingReports" class="text-4xl font-black mt-2 text-blue-400">0</h2>
-        </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-            <p class="text-slate-400 text-sm">🟢 Đã xử lý</p>
-            <h2 id="doneReports" class="text-4xl font-black mt-2 text-green-400">0</h2>
-        </div>
-    </div>
-
-    <div class="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <input
-            id="searchReport"
-            onkeyup="filterReports()"
-            placeholder="🔍 Tìm tiêu đề, loại sự cố, biển số..."
-            class="w-full p-4 rounded-2xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
-
-        <select
-            id="statusFilter"
-            onchange="filterReports()"
-            class="w-full p-4 rounded-2xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
-            <option value="">Tất cả trạng thái</option>
-            <option value="CHO_XU_LY">Chờ xử lý</option>
-            <option value="DANG_XU_LY">Đang xử lý</option>
-            <option value="DA_XU_LY">Đã xử lý</option>
-        </select>
-    </div>
-
-    <div id="reports" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
-
+    <div id="reports" class="sa-admin-records"></div>
 </main>
 
 <script>

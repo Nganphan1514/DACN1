@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="theme-color" content="#14211B">
+    <meta name="theme-color" content="#090D16">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hồ sơ tài xế · Sleep Alert</title>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -12,155 +12,171 @@
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
 </head>
 
-<body class="sa-workspace sa-driver-page bg-slate-950 text-white min-h-screen">
+<body class="ds-body sa-workspace sa-driver-page sa-driver-profile">
 
-<div class="max-w-md mx-auto px-4 py-5">
+<main class="sa-driver-journey">
+    <header class="sa-page-heading sa-journey-heading">
+        <div>
+            <h1>Hồ sơ cá nhân</h1>
+            <p>Xem và cập nhật thông tin cá nhân</p>
+        </div>
+        <span class="material-icons-round sa-journey-emblem" aria-hidden="true">account_circle</span>
+    </header>
 
-    <div class="mb-5">
-
-        <div class="sa-page-heading flex items-start justify-between gap-3">
+    <section class="ds-card sa-profile-card sa-profile-identity">
+        <div class="sa-profile-person">
+            <span class="material-icons-round sa-journey-emblem" aria-hidden="true">badge</span>
             <div>
-                <h1 class="text-3xl font-black tracking-tight">Hồ sơ cá nhân</h1>
-                <p class="text-slate-400 text-sm mt-1">
-                      Xem và cập nhật thông tin cá nhân
-                </p>
-            </div>
-
-            <div class="w-12 h-12 rounded-2xl bg-cyan-600/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-                <span class="material-icons-round">account_circle</span>
+                <h2>{{ profile.ho_ten or "Tài xế" }}</h2>
+                <p class="sa-journey-meta">Tài xế đối tác</p>
             </div>
         </div>
-    </div>
 
-    <!-- PROFILE HEADER -->
-    <section class="rounded-[32px] bg-slate-900 border border-slate-800 p-6 shadow-xl mb-5">
-        <div class="flex flex-col items-center">
-            <div class="w-24 h-24 rounded-[28px] bg-slate-950 border border-slate-800 flex items-center justify-center mb-4 shadow-lg">
-                <span class="material-icons-round text-6xl text-slate-500">account_circle</span>
+        <dl class="sa-profile-metadata">
+            <div>
+                <dt>Mã tài xế</dt>
+                <dd class="tabular-nums">#{{ tai_xe_id }}</dd>
             </div>
-
-            <h2 class="text-2xl font-black text-slate-100 text-center">
-                {{ profile.ho_ten or "Tài xế" }}
-            </h2>
-
-            <p class="text-cyan-400 text-xs font-bold uppercase tracking-wider mt-2 bg-cyan-500/10 px-3 py-1 rounded-full border border-cyan-500/20">
-                Tài xế đối tác
-            </p>
-
-            <div class="grid grid-cols-2 gap-3 mt-5 w-full">
-                <div class="bg-slate-950/40 border border-slate-800 rounded-2xl p-3 text-center">
-                    <p class="text-xs text-slate-400">Mã tài xế</p>
-                    <p class="font-bold mt-1">#{{ tai_xe_id }}</p>
-                </div>
-
-                <div class="bg-green-600/10 border border-green-500/30 rounded-2xl p-3 text-center">
-                    <p class="text-xs text-green-300">Trạng thái</p>
-                    <p class="font-bold mt-1 text-green-300">Hoạt động</p>
-                </div>
+            <div>
+                <dt>Trạng thái hồ sơ</dt>
+                <dd>
+                    {% if profile.trang_thai == 'dang_lam' %}
+                    <span class="ds-badge ds-badge--safe"><span class="material-icons-round" aria-hidden="true">check_circle</span>Đang làm việc</span>
+                    {% elif profile.trang_thai == 'nghi' %}
+                    <span class="ds-badge ds-badge--caution"><span class="material-icons-round" aria-hidden="true">pause_circle_filled</span>Đang nghỉ</span>
+                    {% elif profile.trang_thai == 'tam_khoa' %}
+                    <span class="ds-badge ds-badge--danger"><span class="material-icons-round" aria-hidden="true">lock</span>Tạm khóa</span>
+                    {% else %}
+                    <span class="ds-badge ds-badge--neutral"><span class="material-icons-round" aria-hidden="true">help_outline</span>Chưa xác định</span>
+                    {% endif %}
+                </dd>
             </div>
-        </div>
+        </dl>
+
+        <a class="ds-btn sa-profile-edit-link" href="#cap-nhat-thong-tin">
+            <span class="material-icons-round" aria-hidden="true">edit</span>
+            Cập nhật thông tin
+        </a>
     </section>
 
-    <!-- VEHICLE -->
-    <section class="mb-5 p-4 rounded-3xl bg-slate-900 border border-slate-800 shadow-md">
-        <label class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5 px-1">
-            <span class="material-icons-round text-base text-slate-600">local_shipping</span>
-            Phương tiện được bàn giao
-        </label>
-
-        <div class="mt-3 flex justify-between items-center bg-slate-950/40 p-4 rounded-2xl border border-slate-800">
-            <div>
-                <h3 class="font-mono font-black text-xl text-slate-100">
-                    {{ profile.bien_so or "Chưa phân xe" }}
-                </h3>
-
-                {% if profile.model %}
-                <p class="text-xs text-slate-400 mt-1">
-                    {{ profile.model }}
-                </p>
+    <div class="sa-profile-layout">
+        <section class="ds-card sa-profile-card sa-profile-vehicle">
+            <h2 class="sa-profile-section-heading">
+                <span class="material-icons-round" aria-hidden="true">local_shipping</span>
+                Phương tiện được bàn giao
+            </h2>
+            <div class="sa-profile-vehicle-details">
+                <div>
+                    <h3 class="tabular-nums">{{ profile.bien_so or "Chưa phân xe" }}</h3>
+                    {% if profile.model %}
+                    <p class="sa-journey-meta">{{ profile.model }}</p>
+                    {% endif %}
+                </div>
+                {% if profile.bien_so %}
+                <span class="ds-badge ds-badge--neutral">Cố định</span>
                 {% endif %}
             </div>
+        </section>
 
-            <span class="bg-slate-800 text-slate-400 px-3 py-1 rounded-xl text-[11px] font-bold uppercase">
-                Cố định
-            </span>
-        </div>
-    </section>
+        <section class="ds-card sa-profile-card sa-profile-form" id="cap-nhat-thong-tin" aria-labelledby="profile-edit-heading" tabindex="-1">
+            <h2 id="profile-edit-heading" class="sa-profile-section-heading">
+                <span class="material-icons-round" aria-hidden="true">edit</span>
+                Cập nhật thông tin
+            </h2>
+            {% if success is defined %}
+                {% if success %}
+                <p role="status" class="sa-profile-feedback sa-profile-feedback--success">
+                    <span class="material-icons-round" aria-hidden="true">check_circle</span>
+                    Đã lưu thay đổi.
+                </p>
+                {% else %}
+                <p role="alert" class="sa-profile-feedback sa-profile-feedback--error">
+                    <span class="material-icons-round" aria-hidden="true">error_outline</span>
+                    Không thể lưu thay đổi.
+                </p>
+                {% endif %}
+            {% endif %}
 
-  
+            <form method="POST" action="/driver/update-profile" class="sa-profile-fields">
+                <input type="hidden" name="tai_xe_id" value="{{ tai_xe_id }}">
 
-    <!-- FORM -->
-    <section class="rounded-[32px] bg-slate-900 border border-slate-800 p-5 shadow-xl">
-        <h2 class="text-lg font-bold mb-4">Cập nhật thông tin</h2>
-
-        <form method="POST" action="/driver/update-profile" class="space-y-4">
-            <input type="hidden" name="tai_xe_id" value="{{ tai_xe_id }}">
-
-            <div>
-                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 px-1">
-                    <span class="material-icons-round text-base text-slate-500">phone</span>
-                    Số điện thoại
-                </label>
-
-                <input type="text"
-                       name="so_dien_thoai"
-                       value="{{ profile.so_dien_thoai or '' }}"
-                       class="w-full mt-2 p-4 rounded-2xl bg-slate-950/50 border border-slate-800 text-slate-100 placeholder-slate-600 font-medium outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all duration-200"
-                       placeholder="Nhập số điện thoại mới">
-            </div>
-
-            <div>
-                <label class="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5 px-1">
-                    <span class="material-icons-round text-base text-slate-600">badge</span>
-                    Số giấy phép lái xe
-                </label>
-
-                <div class="relative">
-                    <input disabled
-                           value="{{ profile.so_gplx or 'Chưa cập nhật' }}"
-                           class="w-full mt-2 p-4 rounded-2xl bg-slate-950/30 border border-slate-800/60 text-slate-500 font-mono cursor-not-allowed select-none">
-
-                    <span class="material-icons-round text-slate-600 absolute right-4 bottom-4 text-lg">
-                        lock
-                    </span>
+                <div>
+                    <label class="ds-field__label" for="profile-phone">Số điện thoại</label>
+                    <input id="profile-phone" type="text" name="so_dien_thoai" inputmode="tel"
+                           value="{{ profile.so_dien_thoai or '' }}"
+                           class="ds-input tabular-nums" placeholder="Nhập số điện thoại mới">
                 </div>
-            </div>
 
-            <div>
-                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 px-1">
-                    <span class="material-icons-round text-base text-slate-500">home_pin</span>
-                    Địa chỉ thường trú
-                </label>
+                <div>
+                    <label class="ds-field__label" for="profile-license">Số giấy phép lái xe</label>
+                    <div class="sa-profile-readonly">
+                        <input id="profile-license" disabled
+                               value="{{ profile.so_gplx or 'Chưa cập nhật' }}"
+                               class="ds-input tabular-nums">
+                        <span class="material-icons-round" aria-hidden="true">lock</span>
+                    </div>
+                </div>
 
-                <textarea name="dia_chi"
-                          rows="3"
-                          class="w-full mt-2 p-4 rounded-2xl bg-slate-950/50 border border-slate-800 text-slate-100 placeholder-slate-600 font-medium outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all duration-200 resize-none leading-relaxed"
-                          placeholder="Nhập địa chỉ của bạn">{{ profile.dia_chi or '' }}</textarea>
-            </div>
+                <div>
+                    <label class="ds-field__label" for="profile-address">Địa chỉ thường trú</label>
+                    <textarea id="profile-address" name="dia_chi" rows="3" class="ds-input"
+                              placeholder="Nhập địa chỉ của bạn">{{ profile.dia_chi or '' }}</textarea>
+                </div>
 
-            <button type="submit"
-                    class="w-full p-4 rounded-2xl bg-green-600 hover:bg-green-700 active:scale-[0.99] font-bold text-sm tracking-wide text-white transition-all duration-200 shadow-lg shadow-green-600/10 flex items-center justify-center gap-2">
-                <span class="material-icons-round text-lg">save</span>
-                LƯU THAY ĐỔI
+                <button type="submit" class="ds-btn ds-btn--primary ds-btn--block">
+                    <span class="material-icons-round" aria-hidden="true">save</span>
+                    Lưu thay đổi
+                </button>
+            </form>
+        </section>
+
+        <section class="ds-card sa-profile-card sa-profile-security">
+            <h2 class="sa-profile-section-heading">
+                <span class="material-icons-round" aria-hidden="true">verified_user</span>
+                Tài khoản và khuôn mặt
+            </h2>
+            <dl class="sa-profile-security-status">
+                <div>
+                    <dt><span class="material-icons-round" aria-hidden="true">vpn_key</span>Tài khoản đăng nhập</dt>
+                    <dd>
+                        {% if login_account_status == 'hoat_dong' %}
+                        <span class="ds-badge ds-badge--safe"><span class="material-icons-round" aria-hidden="true">check_circle</span>Hoạt động</span>
+                        {% elif login_account_status == 'khoa' %}
+                        <span class="ds-badge ds-badge--danger"><span class="material-icons-round" aria-hidden="true">lock</span>Đã khóa</span>
+                        {% elif login_account_status == 'unlinked' %}
+                        <span class="ds-badge ds-badge--neutral"><span class="material-icons-round" aria-hidden="true">link_off</span>Chưa liên kết</span>
+                        {% else %}
+                        <span class="ds-badge ds-badge--neutral"><span class="material-icons-round" aria-hidden="true">info</span>Chưa có dữ liệu tại đây</span>
+                        {% endif %}
+                    </dd>
+                </div>
+                <div>
+                    <dt><span class="material-icons-round" aria-hidden="true">face</span>Đăng ký khuôn mặt</dt>
+                    <dd>
+                        {% if face_registered is sameas true %}
+                        <span class="ds-badge ds-badge--safe"><span class="material-icons-round" aria-hidden="true">verified_user</span>Đã đăng ký</span>
+                        {% elif face_registered is sameas false %}
+                        <span class="ds-badge ds-badge--caution"><span class="material-icons-round" aria-hidden="true">info</span>Chưa đăng ký</span>
+                        {% else %}
+                        <span class="ds-badge ds-badge--neutral"><span class="material-icons-round" aria-hidden="true">info</span>Chưa có dữ liệu tại đây</span>
+                        {% endif %}
+                    </dd>
+                </div>
+            </dl>
+            <p class="sa-journey-meta">Việc đăng ký hoặc cập nhật dữ liệu khuôn mặt do <b>Quản lý</b> thực hiện.</p>
+            {% if 'drivers:register_face' in (g.current_user or {}).get('permissions', []) %}
+            <a href="/driver/register-face?tai_xe_id={{ tai_xe_id }}" class="ds-btn sa-profile-face-link">
+                <span class="material-icons-round" aria-hidden="true">face</span>
+                Mở trang đăng ký khuôn mặt
+            </a>
+            {% endif %}
+            <button type="button" onclick="logout()" class="ds-btn sa-profile-logout">
+                <span class="material-icons-round" aria-hidden="true">logout</span>
+                Đăng xuất
             </button>
-        </form>
-    </section>
-
-    <!-- ACTIONS -->
-    <div class="space-y-3 mt-4">
-        <div class="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-400">
-            Lưu ý: Việc đăng ký hoặc cập nhật lại dữ liệu khuôn mặt 128D chỉ do <b>Quản lý</b> thực hiện để đảm bảo an toàn xác thực.
-        </div>
-
-        <button onclick="logout()"
-                class="w-full p-4 rounded-2xl bg-red-600 hover:bg-red-700 active:scale-[0.99] font-bold text-sm tracking-wide text-white transition-all duration-200 shadow-lg shadow-red-600/10 flex items-center justify-center gap-2">
-            <span class="material-icons-round text-lg">logout</span>
-            ĐĂNG XUẤT
-        </button>
+        </section>
     </div>
-
-</div>
-
+</main>
 
 {% include 'shared/driver_navigation.html' %}
 

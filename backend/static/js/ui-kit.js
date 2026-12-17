@@ -40,6 +40,7 @@
       dialog.setAttribute("aria-describedby", "sa-dialog-message");
       dialog.innerHTML = `
         <form method="dialog">
+          <span class="sa-dialog-icon" aria-hidden="true"></span>
           <h2 id="sa-dialog-title"></h2>
           <p id="sa-dialog-message"></p>
           <div class="sa-dialog-actions">
@@ -94,16 +95,16 @@
       _ensureContainers();
       const root = document.getElementById("v4-drawer-root");
       root.innerHTML = `
-        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="UI.closeDrawer()"></div>
-        <aside class="v4-drawer-panel absolute top-0 right-0 h-full w-full max-w-xl bg-[#161f30] border-l border-white/10 shadow-2xl flex flex-col">
-          <div class="p-5 border-b border-white/10 flex items-start justify-between gap-3">
+        <div class="sa-drawer-scrim" onclick="UI.closeDrawer()"></div>
+        <aside class="v4-drawer-panel" aria-label="${escHtml(title || "Bảng thao tác")}">
+          <div class="sa-drawer-head">
             <div>
-              <h3 class="text-lg font-bold text-white">${escHtml(title)}</h3>
-              ${subtitle ? `<p class="text-xs text-slate-400 mt-1">${escHtml(subtitle)}</p>` : ""}
+              <h3>${escHtml(title)}</h3>
+              ${subtitle ? `<p>${escHtml(subtitle)}</p>` : ""}
             </div>
-            <button onclick="UI.closeDrawer()" aria-label="Đóng" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 flex items-center justify-center">✕</button>
+            <button type="button" onclick="UI.closeDrawer()" aria-label="Đóng" class="ds-btn sa-overlay-close">✕</button>
           </div>
-          <div class="p-5 overflow-y-auto flex-1">${html}</div>
+          <div class="sa-drawer-body">${html}</div>
         </aside>
       `;
       root.classList.remove("hidden");
@@ -129,31 +130,29 @@
       onConfirm,
     }) {
       const chipsHtml = chips.length
-        ? `<div class="flex flex-wrap gap-2 mb-3">${chips
+        ? `<div class="sa-confirm-chips">${chips
             .map(
               (c) =>
-                `<button type="button" class="px-3 py-1.5 rounded-full bg-white/5 hover:bg-sky-500/20 border border-white/10 text-xs text-slate-200" onclick="document.getElementById('v4-confirm-reason').value = this.dataset.val" data-val="${escHtml(c)}">${escHtml(c)}</button>`
+                `<button type="button" class="ds-btn sa-confirm-chip" onclick="document.getElementById('v4-confirm-reason').value = this.dataset.val" data-val="${escHtml(c)}">${escHtml(c)}</button>`
             )
             .join("")}</div>`
         : "";
 
       const html = `
-        <div class="space-y-4">
-          ${warning ? `<div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs leading-relaxed">${escHtml(warning)}</div>` : ""}
+        <div class="sa-confirm">
+          ${warning ? `<div class="sa-confirm-warning"><span aria-hidden="true">⚠</span><span>${escHtml(warning)}</span></div>` : ""}
           ${chipsHtml}
           ${
             requireReason
               ? `<div>
-                   <label class="block text-xs font-semibold text-slate-300 mb-1.5">Lý do / Ghi chú (bắt buộc)</label>
-                   <textarea id="v4-confirm-reason" rows="4" placeholder="${escHtml(reasonPlaceholder)}" class="w-full p-3.5 rounded-2xl bg-[#090d16] border border-white/15 text-sm text-white outline-none focus:border-sky-500"></textarea>
+                   <label class="ds-field__label" for="v4-confirm-reason">Lý do / Ghi chú (bắt buộc)</label>
+                   <textarea id="v4-confirm-reason" rows="4" placeholder="${escHtml(reasonPlaceholder)}" class="ds-input sa-confirm-reason"></textarea>
                  </div>`
               : ""
           }
-          <div class="flex gap-2.5 pt-2">
-            <button type="button" onclick="UI.closeDrawer()" class="flex-1 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-sm font-semibold text-slate-200">Hủy</button>
-            <button type="button" id="v4-confirm-submit" class="flex-1 py-3 rounded-xl ${
-              danger ? "bg-rose-600 hover:bg-rose-500" : "bg-sky-500 hover:bg-sky-400 text-slate-950"
-            } text-sm font-bold">${escHtml(confirmLabel)}</button>
+          <div class="sa-confirm-actions">
+            <button type="button" onclick="UI.closeDrawer()" class="ds-btn">Hủy</button>
+            <button type="button" id="v4-confirm-submit" class="ds-btn ${danger ? "ds-btn--danger" : "ds-btn--primary"}">${escHtml(confirmLabel)}</button>
           </div>
         </div>
       `;
@@ -183,16 +182,20 @@
       _ensureContainers();
       const lb = document.getElementById("v4-lightbox-root");
       lb.innerHTML = `
-        <img src="${escHtml(imgUrl)}" class="max-h-[82vh] max-w-[94vw] rounded-2xl border border-white/15 shadow-2xl object-contain" />
-        ${caption ? `<p class="text-xs text-slate-300 mt-3">${escHtml(caption)}</p>` : ""}
-        <p class="text-[11px] text-slate-500 mt-1">Nhấn ra ngoài hoặc phím ESC để đóng</p>
+        <figure class="sa-lightbox">
+          <div class="sa-lightbox-head">
+            <button type="button" class="ds-btn sa-overlay-close" aria-label="Đóng ảnh bằng chứng">✕</button>
+          </div>
+          <img src="${escHtml(imgUrl)}" alt="Ảnh bằng chứng" />
+          ${caption ? `<figcaption>${escHtml(caption)}</figcaption>` : ""}
+        </figure>
       `;
       lb.classList.remove("hidden");
     },
 
     skeletonRows(count = 3) {
       return Array.from({ length: count })
-        .map(() => `<div class="v4-skeleton h-20 w-full mb-3"></div>`)
+        .map(() => `<div class="v4-skeleton sa-skeleton-row" aria-hidden="true"></div>`)
         .join("");
     },
   };
