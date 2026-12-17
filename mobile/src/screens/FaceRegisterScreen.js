@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Platform,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -17,6 +18,12 @@ import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
 const TOTAL_SAMPLES = 60;
 const CHUNK_SIZE = 6;
 const MAX_CHUNKS = 22; // Toi da 22 lo (chup bu neu co tam bi mo hoac lech mat)
+const IOS_FRAME_PIXEL_LIMIT = 4_000_000;
+const OVERSIZED_FRAME_MESSAGE = "Khung hình camera vượt giới hạn 4 triệu pixel.";
+
+function isOversizedIosPhoto(photo) {
+  return Platform.OS === "ios" && photo.width * photo.height >= IOS_FRAME_PIXEL_LIMIT;
+}
 
 function getPoseInstruction(validCount) {
   if (validCount < 1) return "TẤM 1 (BẮT BUỘC): Nhìn THẲNG, mở mắt rõ, thấy ĐỦ NGŨ QUAN";
@@ -86,6 +93,11 @@ export default function FaceRegisterScreen({
         return;
       }
 
+      if (isOversizedIosPhoto(photo)) {
+        setStatusText(OVERSIZED_FRAME_MESSAGE);
+        return;
+      }
+
       const dataUrl = `data:image/jpeg;base64,${photo.base64}`;
       const res = await apiRequest("/api/admin/faces/verify-cccd", {
         method: "POST",
@@ -134,6 +146,11 @@ export default function FaceRegisterScreen({
       });
       if (!firstPhoto?.base64) {
         setStatusText("Không chụp được tấm đầu tiên. Vui lòng thử lại.");
+        return;
+      }
+
+      if (isOversizedIosPhoto(firstPhoto)) {
+        setStatusText(OVERSIZED_FRAME_MESSAGE);
         return;
       }
 
@@ -190,6 +207,10 @@ export default function FaceRegisterScreen({
             quality: 0.45,
           });
           if (photo?.base64) {
+            if (isOversizedIosPhoto(photo)) {
+              setStatusText(OVERSIZED_FRAME_MESSAGE);
+              return;
+            }
             batchImages.push(`data:image/jpeg;base64,${photo.base64}`);
           }
           await new Promise((r) => setTimeout(r, 110));
@@ -429,7 +450,12 @@ export default function FaceRegisterScreen({
         ) : (
           <>
             <View style={[styles.cameraWrap, step === 2 && firstFramePassed && styles.cameraVerified]}>
-              <CameraView ref={cameraRef} style={styles.camera} facing={facing} />
+              <CameraView
+                ref={cameraRef}
+                style={StyleSheet.absoluteFill}
+                facing={facing}
+                pictureSize={Platform.OS === "ios" ? "1920x1080" : undefined}
+              />
               <View pointerEvents="none" style={styles.overlayGuide}>
                 {step === 1 ? (
                   <View style={styles.cccdFrame} />
@@ -610,8 +636,10 @@ const styles = StyleSheet.create({
   stepPillDone: { borderColor: COLORS.safe, backgroundColor: COLORS.safeTint },
   stepPillText: { ...TABULAR_NUMS, color: COLORS.textPrimary, fontSize: 12, lineHeight: 18, fontWeight: "700", flexShrink: 1 },
   cameraWrap: {
-    flexGrow: 1,
-    minHeight: 218,
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: 396,
+    aspectRatio: 1.1,
     borderRadius: RADIUS.card,
     backgroundColor: COLORS.surfaceCard,
     overflow: "hidden",
@@ -619,26 +647,21 @@ const styles = StyleSheet.create({
     borderColor: COLORS.info,
   },
   cameraVerified: { borderColor: COLORS.safe },
-  camera: { flex: 1 },
-  overlayGuide: { ...StyleSheet.absoluteFillObject, justifyContent: "center", alignItems: "center" },
+  overlayGuide: { ...StyleSheet.absoluteFill, justifyContent: "center", alignItems: "center" },
   cccdFrame: {
     width: "80%",
     maxWidth: 300,
     aspectRatio: 1.58,
     borderRadius: RADIUS.input,
-    borderWidth: 2,
-    borderStyle: "dashed",
+    borderWidth: 3,
     borderColor: COLORS.info,
   },
   faceOval: {
     height: "74%",
-    maxHeight: 310,
-    maxWidth: "68%",
     aspectRatio: 0.76,
     borderRadius: RADIUS.pill,
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: COLORS.info,
-    borderStyle: "dashed",
   },
   previewWrap: { flexGrow: 1, gap: 10 },
   cccdImg: {

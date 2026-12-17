@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Platform,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -11,6 +12,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { apiRequest } from "../config/api";
 import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+
+const IOS_FRAME_PIXEL_LIMIT = 4_000_000;
 
 export default function FaceRecognizeScreen() {
   const [permission, requestPermission] = useCameraPermissions();
@@ -36,6 +39,10 @@ export default function FaceRecognizeScreen() {
         quality: 0.5,
       });
       if (!photo?.base64) return;
+      if (Platform.OS === "ios" && photo.width * photo.height >= IOS_FRAME_PIXEL_LIMIT) {
+        setStatusText("Khung hình camera vượt giới hạn 4 triệu pixel.");
+        return;
+      }
 
       const res = await apiRequest("/api/admin/faces/recognize", {
         method: "POST",
@@ -149,7 +156,12 @@ export default function FaceRecognizeScreen() {
           </Text>
         </View>
         <View style={[styles.cameraWrap, { borderColor }]}>
-          <CameraView ref={cameraRef} style={styles.camera} facing={facing} />
+          <CameraView
+            ref={cameraRef}
+            style={StyleSheet.absoluteFill}
+            facing={facing}
+            pictureSize={Platform.OS === "ios" ? "1920x1080" : undefined}
+          />
           <View style={styles.overlay} pointerEvents="none">
             <View style={[styles.faceGuide, { borderColor }]} />
             <View style={styles.guideHint}>
@@ -255,22 +267,20 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderElevated,
   },
   cameraWrap: {
-    flexGrow: 1,
-    minHeight: 220,
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: 396,
+    aspectRatio: 1.1,
     borderRadius: RADIUS.card,
     backgroundColor: COLORS.surfaceCard,
     overflow: "hidden",
     borderWidth: 2,
   },
-  camera: { flex: 1 },
-  overlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", paddingBottom: 24 },
+  overlay: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", paddingBottom: 36 },
   faceGuide: {
-    height: "72%",
-    maxHeight: 300,
-    maxWidth: "68%",
+    height: "76%",
     aspectRatio: 0.76,
-    borderWidth: 2,
-    borderStyle: "dashed",
+    borderWidth: 3,
     borderRadius: RADIUS.pill,
   },
   guideHint: {

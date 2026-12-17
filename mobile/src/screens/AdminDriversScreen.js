@@ -255,7 +255,7 @@ export default function AdminDriversScreen() {
         <Text style={styles.header} accessibilityRole="header">Quét QR căn cước công dân</Text>
         <View style={styles.scannerBox}>
           <CameraView
-            style={styles.camera}
+            style={StyleSheet.absoluteFill}
             facing="back"
             barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
             onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
@@ -568,24 +568,24 @@ const styles = StyleSheet.create({
   },
   cccdTag: { ...TABULAR_NUMS, color: COLORS.safe, fontWeight: "700", fontSize: 14, lineHeight: 20, flexShrink: 1 },
   scannerBox: {
-    flexGrow: 1,
-    minHeight: 250,
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: 396,
+    aspectRatio: 1.1,
     borderRadius: RADIUS.card,
     overflow: "hidden",
     backgroundColor: COLORS.surfaceCard,
     borderWidth: 2,
     borderColor: COLORS.info,
   },
-  camera: { flex: 1 },
-  scannerOverlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
+  scannerOverlay: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   qrGuide: {
     width: "56%",
     maxWidth: 216,
     aspectRatio: 1,
     borderRadius: RADIUS.input,
-    borderWidth: 2,
+    borderWidth: 3,
     borderColor: COLORS.info,
-    borderStyle: "dashed",
   },
   scannerHint: {
     flexDirection: "row",

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Platform,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -38,6 +39,7 @@ import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 const VOICE_COOLDOWN_MS = 6000;
 const OFFLINE_DROWSY_ALARM_COOLDOWN_MS = 4000;
 const OFFLINE_RECONNECT_PROBE_MS = 8000;
+const IOS_FRAME_PIXEL_LIMIT = 4_000_000;
 
 function getStatusColor(status) {
   if (status === "BUON NGU" || status === "KHONG PHAN HOI") return "#ef4444";
@@ -205,7 +207,9 @@ export default function MonitorScreen() {
 
           if (!runningRef.current || sessionIdRef.current !== mySession) break;
 
-          if (photo?.base64) {
+          if (Platform.OS === "ios" && photo?.width * photo?.height >= IOS_FRAME_PIXEL_LIMIT) {
+            setErrorMsg("Khung hình camera vượt giới hạn 4 triệu pixel.");
+          } else if (photo?.base64) {
             const engineState = offlineEngineRef.current.getState();
             const shouldTryServer =
               !engineState.offline ||
@@ -219,7 +223,9 @@ export default function MonitorScreen() {
                 method: "POST",
                 body: JSON.stringify({
                   tai_xe_id: driverId,
-                  image: `data:image/jpeg;base64,${photo.base64}`,
+                  image: photo.base64.startsWith("data:")
+                    ? photo.base64
+                    : `data:image/jpeg;base64,${photo.base64}`,
                 }),
                 timeoutMs: engineState.offline ? 4500 : 8000,
               });
@@ -370,7 +376,12 @@ export default function MonitorScreen() {
 
       <ScrollView style={styles.body} contentContainerStyle={styles.content} removeClippedSubviews={false}>
         <View style={[styles.cameraWrap, { borderColor: statusColor }]}>
-          <CameraView ref={cameraRef} style={styles.camera} facing="front" />
+          <CameraView
+            ref={cameraRef}
+            style={styles.camera}
+            facing="front"
+            pictureSize={Platform.OS === "ios" ? "1920x1080" : undefined}
+          />
           <View style={[styles.statusPill, { borderColor: statusColor }]}>
             <Ionicons name="pulse-outline" size={18} color={statusColor} />
             <Text style={[styles.statusPillText, { color: statusColor }]}>
