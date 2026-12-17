@@ -1,6 +1,7 @@
 import React from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { useFonts } from "expo-font";
 import { Ionicons } from "@expo/vector-icons";
 import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
@@ -8,6 +9,7 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-
 
 import { AuthProvider, useAuth } from "./src/context/AuthContext";
 import { COLORS, RADIUS, SPACING, TYPOGRAPHY } from "./src/theme/tokens";
+import { INTER_FONTS } from "./src/theme/Typography";
 import LoginScreen from "./src/screens/LoginScreen";
 import DashboardScreen from "./src/screens/DashboardScreen";
 import AdminDriversScreen from "./src/screens/AdminDriversScreen";
@@ -32,8 +34,9 @@ const TAB_ICONS = {
 function AppNavigator() {
   const { user, loading } = useAuth();
   const insets = useSafeAreaInsets();
+  const [fontsLoaded, fontError] = useFonts(INTER_FONTS);
 
-  if (loading) {
+  if (loading || (!fontsLoaded && !fontError)) {
     return (
       <View style={styles.loader}>
         <ActivityIndicator size="large" color={COLORS.primary} />
@@ -120,6 +123,7 @@ const styles = StyleSheet.create({
   },
   tabBarLabel: {
     ...TYPOGRAPHY.badge,
+    fontFamily: TYPOGRAPHY.family,
     fontWeight: "600",
   },
   safeRoot: {

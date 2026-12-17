@@ -4,18 +4,17 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   Vibration,
   View,
 } from "react-native";
+import { Text, TextInput } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as Speech from "expo-speech";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
-import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 import BottomSheet from "../components/BottomSheet";
 import NearbyRestStopsCard from "../components/NearbyRestStopsCard";
 import SlideToConfirm from "../components/SlideToConfirm";
@@ -532,7 +531,7 @@ const styles = StyleSheet.create({
   cabinHeader: { flexDirection: "column", alignItems: "stretch", gap: 14 },
   headerIdentity: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   greeting: { color: COLORS.textPrimary, fontSize: 21, fontWeight: "800", letterSpacing: -0.3 },
-  cabinTitle: { color: COLORS.textPrimary, fontSize: 28, lineHeight: 36, fontWeight: "800" },
+  cabinTitle: { color: COLORS.textPrimary, ...TYPOGRAPHY.pageTitle },
   cabinGreeting: { color: COLORS.textSecondary, fontSize: 16, lineHeight: 24, marginTop: 2 },
   rolePill: {
     flexDirection: "row",

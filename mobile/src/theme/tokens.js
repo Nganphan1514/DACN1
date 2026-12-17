@@ -49,6 +49,12 @@ export const SPACING = {
 };
 
 export const TYPOGRAPHY = {
+  family: "Inter",
+  pageTitle: { fontSize: 26, lineHeight: 34, fontWeight: "800" },
+  sectionTitle: { fontSize: 21, lineHeight: 28, fontWeight: "700" },
+  cardTitle: { fontSize: 18, lineHeight: 25, fontWeight: "700" },
+  body: { fontSize: 14, lineHeight: 21 },
+  control: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   badge: { fontSize: 12, lineHeight: 18 },
 };
 

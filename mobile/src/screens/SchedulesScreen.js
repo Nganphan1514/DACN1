@@ -4,15 +4,14 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
-import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 import BottomSheet from "../components/BottomSheet";
 import SlideToConfirm from "../components/SlideToConfirm";
 import SkeletonCard from "../components/SkeletonCard";
@@ -27,6 +26,7 @@ const QUICK_REASONS = [
   "Sức khỏe chưa đảm bảo an toàn",
   "Phương tiện có dấu hiệu bất thường",
 ];
+const FILTER_TOUCH_HEIGHT = 48;
 
 export default function SchedulesScreen() {
   const { user } = useAuth();
@@ -242,7 +242,12 @@ export default function SchedulesScreen() {
       <Text style={styles.header} accessibilityRole="header">Lịch trình & Chuyến đi</Text>
 
       {/* FILTER PILLS */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow} contentContainerStyle={{ gap: 8 }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterRow}
+        contentContainerStyle={styles.filterContent}
+      >
         {[
           { k: "ALL", l: `Tất cả (${items.length})` },
           { k: "ACTION", l: "Cần xử lý" },
@@ -256,7 +261,7 @@ export default function SchedulesScreen() {
             accessibilityRole="button"
             accessibilityState={{ selected: filter === f.k }}
           >
-            <Text style={[styles.pillText, filter === f.k && { color: "#fff" }]}>{f.l}</Text>
+            <Text style={[styles.pillText, filter === f.k && styles.pillTextActive]}>{f.l}</Text>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -504,11 +509,12 @@ function StepItem({ num, label, done, failed }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgCanvas, paddingHorizontal: 16, paddingTop: 20 },
-  header: { color: COLORS.textPrimary, fontSize: 28, lineHeight: 36, fontWeight: "800", marginBottom: 14 },
-  filterRow: { flexGrow: 0, marginBottom: 14 },
+  header: { color: COLORS.textPrimary, ...TYPOGRAPHY.pageTitle, marginBottom: 14 },
+  filterRow: { flexGrow: 0, flexShrink: 0, minHeight: FILTER_TOUCH_HEIGHT, marginBottom: 14 },
+  filterContent: { gap: 8 },
   list: { gap: 14, paddingBottom: 32 },
   pill: {
-    minHeight: 48,
+    minHeight: FILTER_TOUCH_HEIGHT,
     justifyContent: "center",
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -518,7 +524,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderElevated,
   },
   pillActive: { backgroundColor: COLORS.primaryDark, borderColor: COLORS.primary },
-  pillText: { ...TABULAR_NUMS, color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, fontWeight: "700" },
+  pillText: { ...TABULAR_NUMS, ...TYPOGRAPHY.control, color: COLORS.textSecondary },
+  pillTextActive: { color: COLORS.textPrimary, fontWeight: "700" },
   activeBanner: {
     backgroundColor: COLORS.surfaceElevated,
     borderRadius: RADIUS.card,
@@ -541,7 +548,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   rowBetween: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  route: { color: COLORS.textPrimary, fontSize: 18, lineHeight: 26, fontWeight: "700", flexGrow: 1, flexBasis: 120 },
+  route: { color: COLORS.textPrimary, ...TYPOGRAPHY.cardTitle, flexGrow: 1, flexBasis: 120 },
   statusChip: {
     flexDirection: "row",
     alignItems: "center",
@@ -553,7 +560,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
   },
   statusChipText: { color: COLORS.info, fontSize: 12, lineHeight: 18, fontWeight: "800", flexShrink: 1 },
-  meta: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, marginTop: 8 },
+  meta: { color: COLORS.textSecondary, ...TYPOGRAPHY.body, marginTop: 8 },
   stepper: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -601,7 +608,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
   },
-  emptyText: { color: COLORS.textMuted, fontSize: 14, lineHeight: 20, textAlign: "center" },
+  emptyText: { color: COLORS.textMuted, ...TYPOGRAPHY.body, textAlign: "center" },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 10 },
   quickChip: {
     minHeight: 48,

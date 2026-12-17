@@ -188,6 +188,25 @@ Trong 17 trang, `auth/login.html` và `admin/dashboard.html` chỉ dùng CSS chu
   - `.\venv\Scripts\python.exe -m pytest -q --tb=short` → phải đạt 100%.
   - `cd mobile; npm test` → phải đạt 100%.
   - Chạy lại ngày 17/12/2026 sau khi hoàn tất Giai đoạn 6. Python đạt **70/70 ca**, Mobile đạt **4/4 ca**. Phiên chạy Python đặt `PYTHON_DOTENV_DISABLED=1` và bỏ `DATABASE_URL` như khi chạy kiểm thử baseline.
-- [ ] **T7.3 — Kiểm tra trực quan & Responsive thực tế:**
+- [x] **T7.3 — Kiểm tra trực quan & Responsive thực tế:**
   - Web: Mở bằng `run_web.bat`, kiểm tra các trang Auth, Admin (7 trang), Driver (8 trang) ở các kích thước `375px` (Mobile), `768px` (Tablet), `1280px` và `1440px` (Desktop). Kiểm tra Console trình duyệt không phát sinh lỗi JS (`ReferenceError`, `null.addEventListener`, v.v.).
   - Mobile: Mở bằng `run_expo.bat`, kiểm tra luồng đăng nhập Admin & Tài xế, điều hướng 4 tab, các BottomSheet, Lightbox và không bị lệch Safe Area.
+
+  **Kết quả Web ngày 17/12/2026.** Chạy `run_web.bat` và kiểm tra bằng Chrome ở `375×812`, `768×1024`, `1280×800` và `1440×900` CSS px. Đã mở, chụp và đối chiếu bố cục của 17 giao diện ở cả bốn kích thước (68 lượt). Phạm vi gồm Đăng nhập, Quyền riêng tư, 7 trang Admin và 8 giao diện Driver. Với Đăng ký khuôn mặt, tài khoản Tài xế bị chuyển về Đăng nhập theo quyền hiện có. Giao diện được kiểm tra qua `/admin/drivers/<id>/register-face` bằng tài khoản Admin.
+
+  - Không có trang nào tràn ngang toàn trang. Sidebar Admin mở bằng nút Điều hướng và đóng bằng `Escape` ở 375/768 px, hiển thị cố định ở 1280/1440 px. Thanh điều hướng Driver nằm dưới ở cả bốn kích thước. Tại 375 px, dải tab Vận hành cuộn ngang trong vùng riêng, hàng đợi AI và chi tiết xếp dọc sau khi API trả dữ liệu.
+  - Nút hiện/ẩn mật khẩu, thông báo khi gửi form trống và focus ô tên đăng nhập hoạt động ở cả bốn kích thước. Cả hai vai trò đăng nhập và được chuyển đến trang tương ứng. Không ghi nhận `ReferenceError`, `TypeError` hay ngoại lệ JavaScript chưa được xử lý trong các lượt quan sát. Console có cảnh báo Tailwind CDN và một lượt báo 404 khi tải favicon. Một lần đăng nhập Admin trong lượt kiểm tra bổ sung trả HTTP 503, lần thử lại thành công.
+  - Tại 1440 px, một lượt tải trang Quản lý tài xế và trang Đăng nhập sau chuyển hướng hiển thị giao diện cũ. Lượt kiểm tra lại hiển thị đúng giao diện hiện tại và danh sách tài xế tải thành công. Chưa xác định nguyên nhân của khác biệt giữa hai lượt.
+  - Kiểm tra cú pháp Jinja2 đạt 19/19 template. Bộ test hiện có chạy cùng phiên đạt 70/70 ca Python và 4/4 ca Mobile. Phiên Python dùng `PYTHON_DOTENV_DISABLED=1` và bỏ `DATABASE_URL` như ở T7.2.
+
+  **Kết quả Mobile ngày 17/12/2026.** Chạy `run_expo.bat` và mở bản native bằng Expo Go 58.0.7 trên máy ảo MuMu Android 12. Ở `375×812 dp`, đã đăng nhập cả Admin lẫn Tài xế vào Flask cục bộ, chuyển đủ bốn tab ở mỗi vai trò và xác nhận nội dung đúng với tab đã chọn. Đã mở và đóng các BottomSheet cấu hình máy chủ, đổi địa chỉ máy chủ trong Cá nhân, xác nhận đăng xuất, Thông báo và Báo cáo sự cố nhanh. Thao tác kiểm tra máy chủ báo kết nối thành công.
+
+  - Dữ liệu thật của tài khoản Tài xế chưa có vi phạm chính thức. Đã dùng vi phạm và ảnh mẫu qua máy chủ mô phỏng cục bộ để mở và đóng Lightbox, đồng thời kiểm tra bảng Gửi khiếu nại ở `375×812 dp` và `450×800 dp`. Ảnh hiển thị đầy đủ và giữ tỷ lệ. Với lịch và sự cố mẫu ở 450 dp, đã mở và đóng Checklist, cả hai chế độ Đổi lịch/đổi xe và Từ chối lịch, cùng bảng Xử lý sự cố của Admin. Các biểu mẫu được kiểm tra đến bước mở, hiển thị và đóng.
+  - Trong lượt kiểm tra ban đầu ở 450 dp với hai lịch mô phỏng, mép dưới của dải bộ lọc Lịch trình bị cắt nhẹ. Kết quả sau khi sửa được ghi bên dưới.
+  - Tại các màn hình đã kiểm tra, thanh trạng thái không che tiêu đề, nhãn bốn tab ở 375 dp đọc được, nút đóng và hành động của các bảng ngắn nằm trong vùng hiển thị. Máy ảo báo vùng khuyết bằng 0 kể cả khi bật mô phỏng, nên kết quả Safe Area chỉ áp dụng cho cấu hình Android đã kiểm tra. Chưa xác nhận trên thiết bị thật hoặc iOS.
+
+  **Kiểm tra lại sau khi sửa dải bộ lọc và đổi font ngày 17/12/2026.** Dải lọc Lịch trình giữ chiều cao tối thiểu 48 dp khi danh sách bên dưới chiếm nhiều chỗ. Chữ dùng Inter đóng gói cùng Web và Mobile. Tiêu đề, nội dung, nhãn điều khiển và trạng thái được chọn có cỡ chữ và độ đậm riêng.
+
+  - Trên máy ảo Android 12 với hai lịch mô phỏng, đo được cả bốn nút cao 48 dp ở `375×812 dp` và `450×800 dp`. Viền dưới các nút hiển thị đầy đủ và tách khỏi thẻ lịch. Ở 375 dp, vuốt ngang để thấy trọn nút Lịch sử. Ở 450 dp, cả bốn nút nằm trọn trong một hàng. Đã chuyển qua cả bốn bộ lọc, xác nhận danh sách hoặc trạng thái trống tương ứng và mở/đóng Checklist ở cả hai kích thước.
+  - Chrome xác nhận tiêu đề dùng Inter Variable trên Đăng nhập, Quản lý tài xế và Lịch chạy ở 375, 450 và 1440 CSS px. Không có tràn ngang toàn trang hoặc ngoại lệ JavaScript chưa được xử lý trong chín lượt này. Expo xuất bundle Android thành công và có kèm tệp Inter.
+  - Kiểm thử hồi quy đạt 70/70 ca Python và 4/4 ca Mobile. Đối chiếu diff xác nhận các hook nghiệp vụ, API call và trình xử lý sự kiện hiện có được bảo toàn.

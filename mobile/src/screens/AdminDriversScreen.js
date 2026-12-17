@@ -6,17 +6,16 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
 import SkeletonCard from "../components/SkeletonCard";
-import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 import FaceRegisterScreen from "./FaceRegisterScreen";
 import FaceRecognizeScreen from "./FaceRecognizeScreen";
 
@@ -535,7 +534,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   backText: { color: COLORS.info, fontWeight: "700", fontSize: 14, lineHeight: 20, flexShrink: 1 },
-  header: { color: COLORS.textPrimary, fontSize: 28, lineHeight: 36, fontWeight: "800", flexShrink: 1 },
+  header: { color: COLORS.textPrimary, ...TYPOGRAPHY.pageTitle, flexShrink: 1 },
   sub: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, flex: 1 },
   button: {
     minHeight: 48,
@@ -618,7 +617,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderSubtle,
     padding: 24,
   },
-  emptyText: { color: COLORS.textMuted, fontSize: 14, lineHeight: 20, textAlign: "center" },
+  emptyText: { color: COLORS.textMuted, ...TYPOGRAPHY.body, textAlign: "center" },
   card: {
     backgroundColor: COLORS.surfaceCard,
     borderRadius: RADIUS.card,

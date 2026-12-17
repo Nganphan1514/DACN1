@@ -3,15 +3,14 @@ import {
   FlatList,
   RefreshControl,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
-import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 import BottomSheet from "../components/BottomSheet";
 import ToastBanner from "../components/ToastBanner";
 import SkeletonCard from "../components/SkeletonCard";
@@ -232,7 +231,7 @@ function StatusBadge({ status }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgCanvas, paddingHorizontal: 16, paddingTop: 20 },
-  header: { color: COLORS.textPrimary, fontSize: 28, lineHeight: 36, fontWeight: "800", marginBottom: 14 },
+  header: { color: COLORS.textPrimary, ...TYPOGRAPHY.pageTitle, marginBottom: 14 },
   segmented: {
     flexDirection: "row",
     gap: 4,
@@ -268,7 +267,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   rowBetween: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  cardTitle: { color: COLORS.textPrimary, fontSize: 18, lineHeight: 26, fontWeight: "700", flexShrink: 1 },
+  cardTitle: { color: COLORS.textPrimary, ...TYPOGRAPHY.cardTitle, flexShrink: 1 },
   badge: {
     maxWidth: "100%",
     flexDirection: "row",
@@ -304,7 +303,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
   },
-  emptyText: { color: COLORS.textMuted, fontSize: 14, lineHeight: 20, textAlign: "center" },
+  emptyText: { color: COLORS.textMuted, ...TYPOGRAPHY.body, textAlign: "center" },
   input: {
     backgroundColor: COLORS.surfaceElevated,
     color: COLORS.textPrimary,

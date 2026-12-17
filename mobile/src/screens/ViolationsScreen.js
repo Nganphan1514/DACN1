@@ -5,16 +5,15 @@ import {
   Modal,
   RefreshControl,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
-import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 import BottomSheet from "../components/BottomSheet";
 import SkeletonCard from "../components/SkeletonCard";
 import ToastBanner from "../components/ToastBanner";
@@ -334,7 +333,7 @@ function TimelineDot({ label, active, color = COLORS.primary }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgCanvas, paddingHorizontal: 16, paddingTop: 20 },
-  header: { color: COLORS.textPrimary, fontSize: 28, lineHeight: 36, fontWeight: "800", marginBottom: 14 },
+  header: { color: COLORS.textPrimary, ...TYPOGRAPHY.pageTitle, marginBottom: 14 },
   segmented: {
     flexDirection: "row",
     backgroundColor: COLORS.surfaceCard,
@@ -366,7 +365,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   rowBetween: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  cardTitle: { ...TABULAR_NUMS, color: COLORS.textPrimary, fontSize: 18, lineHeight: 26, fontWeight: "700", flexShrink: 1 },
+  cardTitle: { ...TABULAR_NUMS, color: COLORS.textPrimary, ...TYPOGRAPHY.cardTitle, flexShrink: 1 },
   alertHeading: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: "100%" },
   badge: {
     flexDirection: "row",

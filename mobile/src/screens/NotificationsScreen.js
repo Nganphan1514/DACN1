@@ -3,15 +3,15 @@ import {
   FlatList,
   RefreshControl,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
 import SkeletonCard from "../components/SkeletonCard";
-import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 
 export default function NotificationsScreen() {
   const { user } = useAuth();
@@ -121,11 +121,11 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgCanvas, paddingHorizontal: 16, paddingTop: 20 },
-  header: { color: COLORS.textPrimary, fontSize: 28, lineHeight: 36, fontWeight: "800", marginBottom: 14 },
+  header: { color: COLORS.textPrimary, ...TYPOGRAPHY.pageTitle, marginBottom: 14 },
   list: { gap: 12, paddingBottom: 30 },
   skeletons: { gap: 12 },
   empty: { alignItems: "center", gap: 10, padding: 24, borderRadius: RADIUS.card, backgroundColor: COLORS.surfaceCard, borderWidth: 1, borderColor: COLORS.borderSubtle },
-  emptyText: { color: COLORS.textMuted, fontSize: 14, lineHeight: 20, textAlign: "center" },
+  emptyText: { color: COLORS.textMuted, ...TYPOGRAPHY.body, textAlign: "center" },
   card: {
     backgroundColor: COLORS.surfaceCard,
     borderRadius: RADIUS.card,

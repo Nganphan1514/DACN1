@@ -2,11 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   Vibration,
   View,
 } from "react-native";
+import { Text } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Speech from "expo-speech";

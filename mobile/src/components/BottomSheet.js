@@ -5,13 +5,13 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { COLORS, RADIUS } from "../theme/tokens";
+import { COLORS, RADIUS, TYPOGRAPHY } from "../theme/tokens";
 
 export default function BottomSheet({ visible, title, subtitle, onClose, children }) {
   return (
@@ -94,8 +94,8 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.borderSubtle,
   },
   heading: { flex: 1, minWidth: 0 },
-  title: { color: COLORS.textPrimary, fontSize: 22, lineHeight: 30, fontWeight: "700" },
-  subtitle: { color: COLORS.textSecondary, fontSize: 14, marginTop: 4, lineHeight: 20 },
+  title: { color: COLORS.textPrimary, ...TYPOGRAPHY.sectionTitle },
+  subtitle: { color: COLORS.textSecondary, ...TYPOGRAPHY.body, marginTop: 4 },
   closeBtn: {
     width: 48,
     height: 48,

@@ -5,16 +5,15 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../context/AuthContext";
 import { normalizeApiUrl } from "../config/api";
-import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 import BottomSheet from "../components/BottomSheet";
 import ToastBanner from "../components/ToastBanner";
 
@@ -299,7 +298,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   title: { color: COLORS.textPrimary, fontSize: 36, lineHeight: 44, fontWeight: "800", textAlign: "center" },
-  subtitle: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, textAlign: "center" },
+  subtitle: { color: COLORS.textSecondary, ...TYPOGRAPHY.body, textAlign: "center" },
   card: {
     backgroundColor: COLORS.surfaceCard,
     borderRadius: RADIUS.card,
@@ -313,7 +312,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     elevation: 2,
   },
-  cardTitle: { color: COLORS.textPrimary, fontSize: 22, lineHeight: 30, fontWeight: "700" },
+  cardTitle: { color: COLORS.textPrimary, ...TYPOGRAPHY.sectionTitle },
   field: { gap: 8 },
   label: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   inputRow: {

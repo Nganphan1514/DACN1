@@ -2,14 +2,13 @@ import React, { useState } from "react";
 import {
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Text, TextInput } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../context/AuthContext";
-import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 import BottomSheet from "../components/BottomSheet";
 import ToastBanner from "../components/ToastBanner";
 
@@ -185,7 +184,7 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
     gap: 20,
   },
-  header: { color: COLORS.textPrimary, fontSize: 28, lineHeight: 36, fontWeight: "800" },
+  header: { color: COLORS.textPrimary, ...TYPOGRAPHY.pageTitle },
   heroCard: {
     backgroundColor: COLORS.surfaceCard,
     borderRadius: RADIUS.card,
