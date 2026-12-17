@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="theme-color" content="#14211B">
+    <meta name="theme-color" content="#090D16">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Thống kê hệ thống · Sleep Alert</title>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -12,112 +12,91 @@
     <script src="{{ url_for('static', filename='js/ui-kit.js') }}"></script>
 </head>
 
-<body class="ds-body sa-workspace bg-slate-950 text-white min-h-screen">
+<body class="ds-body sa-workspace">
 
 <div class="ds-shell">
     {% include 'shared/admin_navigation.html' %}
     <div class="sa-admin-content">
 
-<main class="max-w-7xl mx-auto p-6">
-
-    <div class="sa-page-heading flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+<main class="sa-admin-page sa-admin-page--analytics">
+    <header class="sa-admin-heading">
         <div>
-            <h1 class="text-3xl font-black">Thống kê hệ thống</h1>
-            <p class="text-slate-400 mt-1">Phân tích cảnh báo AI, mức độ rủi ro và báo cáo sự cố</p>
+            <h1>Thống kê hệ thống</h1>
+            <p>Phân tích cảnh báo AI, mức độ rủi ro và báo cáo sự cố</p>
         </div>
-
-        <a href="/api/admin/export-pdf"
-           class="w-fit bg-red-600 hover:bg-red-700 active:scale-[0.99] transition px-5 py-3 rounded-2xl font-bold shadow-lg shadow-red-600/10">
-            📄 Xuất PDF
+        <a href="/api/admin/export-pdf" class="ds-btn ds-btn--primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/></svg> Xuất PDF
         </a>
-    </div>
+    </header>
 
-    <!-- CARDS -->
-    <div class="sa-metrics grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div class="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-xl">
-            <p class="text-slate-400 text-sm">🚨 Tổng cảnh báo</p>
-            <h2 id="tong_canh_bao" class="text-4xl font-black mt-2 text-red-400">0</h2>
+    <dl class="sa-admin-metrics" aria-label="Số liệu chính">
+        <div class="sa-admin-metric sa-admin-metric--danger">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Zm0 6v4m0 3h.01"/></svg><span>Tổng cảnh báo</span></dt>
+            <dd id="tong_canh_bao" class="tabular-nums">0</dd>
         </div>
-
-        <div class="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-xl">
-            <p class="text-slate-400 text-sm">😴 Buồn ngủ</p>
-            <h2 id="tong_buon_ngu" class="text-4xl font-black mt-2 text-red-300">0</h2>
+        <div class="sa-admin-metric sa-admin-metric--danger">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Zm0 6v4m0 3h.01"/></svg><span>Buồn ngủ</span></dt>
+            <dd id="tong_buon_ngu" class="tabular-nums">0</dd>
         </div>
-
-        <div class="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-xl">
-            <p class="text-slate-400 text-sm">🥱 Mệt mỏi</p>
-            <h2 id="tong_met_moi" class="text-4xl font-black mt-2 text-yellow-300">0</h2>
+        <div class="sa-admin-metric sa-admin-metric--caution">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM10 9v6m4-6v6"/></svg><span>Mệt mỏi</span></dt>
+            <dd id="tong_met_moi" class="tabular-nums">0</dd>
         </div>
-
-        <div class="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-xl">
-            <p class="text-slate-400 text-sm">🛠️ Báo cáo sự cố</p>
-            <h2 id="tong_bao_cao_su_co" class="text-4xl font-black mt-2 text-blue-300">0</h2>
+        <div class="sa-admin-metric sa-admin-metric--info">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l3 3v15H6zM14 3v5h4m-9 5h6m-6 4h6"/></svg><span>Báo cáo sự cố</span></dt>
+            <dd id="tong_bao_cao_su_co" class="tabular-nums">0</dd>
         </div>
-    </div>
+    </dl>
 
-    <!-- CHARTS -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <section class="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-xl">
-            <div class="flex items-center justify-between mb-4">
-                <div>
-                    <h2 class="text-xl font-bold">Buồn ngủ theo ngày</h2>
-                    <p class="text-sm text-slate-400">Số lần AI ghi nhận trạng thái buồn ngủ</p>
-                </div>
-            </div>
-
-            <div class="bg-slate-950/40 rounded-2xl p-4 border border-slate-800">
-                <canvas id="sleepChart"></canvas>
+    <div class="sa-admin-analytics-grid">
+        <section class="sa-admin-panel" aria-labelledby="sleep-chart-title">
+            <header class="sa-admin-panel__head">
+                <h2 id="sleep-chart-title">Buồn ngủ theo ngày</h2>
+                <p class="sa-admin-caption">Số lần AI ghi nhận trạng thái buồn ngủ</p>
+            </header>
+            <div class="sa-admin-plot">
+                <canvas id="sleepChart" role="img" aria-labelledby="sleep-chart-title"></canvas>
             </div>
         </section>
 
-        <section class="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-xl">
-            <div class="flex items-center justify-between mb-4">
-                <div>
-                    <h2 class="text-xl font-bold">Báo cáo sự cố theo loại</h2>
-                    <p class="text-sm text-slate-400">Phân loại sự cố do tài xế gửi</p>
-                </div>
-            </div>
-
-            <div class="bg-slate-950/40 rounded-2xl p-4 border border-slate-800">
-                <canvas id="reportChart"></canvas>
+        <section class="sa-admin-panel" aria-labelledby="report-chart-title">
+            <header class="sa-admin-panel__head">
+                <h2 id="report-chart-title">Báo cáo sự cố theo loại</h2>
+                <p class="sa-admin-caption">Phân loại sự cố do tài xế gửi</p>
+            </header>
+            <div class="sa-admin-plot">
+                <canvas id="reportChart" role="img" aria-labelledby="report-chart-title"></canvas>
             </div>
         </section>
     </div>
 
-    <!-- TOP DRIVERS + REPORT TYPES -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-        <section class="lg:col-span-2 bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-xl">
-            <div class="flex justify-between items-center mb-4">
-                <div>
-                    <h2 class="text-xl font-bold">Top tài xế nguy cơ cao</h2>
-                    <p class="text-sm text-slate-400">Xếp hạng theo tổng số cảnh báo AI</p>
-                </div>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead class="text-slate-400 border-b border-slate-700">
+    <div class="sa-admin-analytics-grid sa-admin-analytics-grid--summary">
+        <section class="sa-admin-panel" aria-labelledby="top-drivers-title">
+            <header class="sa-admin-panel__head">
+                <h2 id="top-drivers-title">Tài xế có nhiều cảnh báo AI nhất</h2>
+            </header>
+            <div class="sa-admin-table-region" role="region" aria-labelledby="top-drivers-title" tabindex="0">
+                <table class="sa-admin-table tabular-nums">
+                    <thead>
                         <tr>
-                            <th class="text-left py-3">Tài xế</th>
-                            <th class="text-left py-3">Tổng cảnh báo</th>
-                            <th class="text-left py-3">Buồn ngủ</th>
-                            <th class="text-left py-3">Mệt mỏi</th>
+                            <th scope="col">Tài xế</th>
+                            <th scope="col">Tổng cảnh báo</th>
+                            <th scope="col">Buồn ngủ</th>
+                            <th scope="col">Mệt mỏi</th>
                         </tr>
                     </thead>
-
                     <tbody id="top_tai_xe"></tbody>
                 </table>
             </div>
         </section>
 
-        <section class="bg-slate-900 rounded-3xl p-5 border border-slate-800 shadow-xl">
-            <h2 class="text-xl font-bold mb-4">Loại sự cố phổ biến</h2>
-            <div id="reportTypes" class="space-y-3"></div>
+        <section class="sa-admin-panel" aria-labelledby="report-types-title">
+            <header class="sa-admin-panel__head">
+                <h2 id="report-types-title">Loại sự cố phổ biến</h2>
+            </header>
+            <div id="reportTypes" class="sa-admin-records sa-admin-records--single"></div>
         </section>
-
     </div>
-
 </main>
 
 <script>
@@ -175,6 +154,10 @@ function renderSleepChart(rows) {
             datasets: [{
                 label: "Số lần buồn ngủ",
                 data: values.length ? values : [0],
+                borderColor: "#F87171",
+                pointBackgroundColor: "#F87171",
+                pointBorderColor: "#111827",
+                pointBorderWidth: 2,
                 borderWidth: 3,
                 tension: 0.35,
                 pointRadius: 4
@@ -182,29 +165,33 @@ function renderSleepChart(rows) {
         },
         options: {
             responsive: true,
+            maintainAspectRatio: false,
             plugins: {
                 legend: {
                     labels: {
-                        color: "white"
+                        color: "#F8FAFC",
+                        font: { family: "system-ui, sans-serif", size: 14 }
                     }
                 }
             },
             scales: {
                 x: {
                     ticks: {
-                        color: "#cbd5e1"
+                        color: "#CBD5E1",
+                        font: { family: "system-ui, sans-serif", size: 12 }
                     },
                     grid: {
-                        color: "rgba(148,163,184,0.12)"
+                        color: "rgba(255, 255, 255, 0.07)"
                     }
                 },
                 y: {
                     ticks: {
-                        color: "#cbd5e1",
+                        color: "#CBD5E1",
+                        font: { family: "system-ui, sans-serif", size: 12 },
                         precision: 0
                     },
                     grid: {
-                        color: "rgba(148,163,184,0.12)"
+                        color: "rgba(255, 255, 255, 0.12)"
                     },
                     beginAtZero: true
                 }
@@ -226,34 +213,41 @@ function renderReportChart(rows) {
             datasets: [{
                 label: "Số báo cáo",
                 data: values.length ? values : [0],
-                borderWidth: 2
+                backgroundColor: "#0EA5E9",
+                borderColor: "#7DD3FC",
+                borderRadius: 8,
+                borderWidth: 1
             }]
         },
         options: {
             responsive: true,
+            maintainAspectRatio: false,
             plugins: {
                 legend: {
                     labels: {
-                        color: "white"
+                        color: "#F8FAFC",
+                        font: { family: "system-ui, sans-serif", size: 14 }
                     }
                 }
             },
             scales: {
                 x: {
                     ticks: {
-                        color: "#cbd5e1"
+                        color: "#CBD5E1",
+                        font: { family: "system-ui, sans-serif", size: 12 }
                     },
                     grid: {
-                        color: "rgba(148,163,184,0.12)"
+                        color: "rgba(255, 255, 255, 0.07)"
                     }
                 },
                 y: {
                     ticks: {
-                        color: "#cbd5e1",
+                        color: "#CBD5E1",
+                        font: { family: "system-ui, sans-serif", size: 12 },
                         precision: 0
                     },
                     grid: {
-                        color: "rgba(148,163,184,0.12)"
+                        color: "rgba(255, 255, 255, 0.12)"
                     },
                     beginAtZero: true
                 }

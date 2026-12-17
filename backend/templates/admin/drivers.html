@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="theme-color" content="#14211B">
+    <meta name="theme-color" content="#090D16">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quản lý tài xế · Sleep Alert</title>
 
@@ -12,133 +12,77 @@
     <script src="{{ url_for('static', filename='js/ui-kit.js') }}"></script>
 </head>
 
-<body class="ds-body sa-workspace bg-slate-950 text-white min-h-screen">
+<body class="ds-body sa-workspace">
 
 <div class="ds-shell">
     {% include 'shared/admin_navigation.html' %}
     <div class="sa-admin-content">
 
-<main class="max-w-7xl mx-auto p-6">
-
-    <!-- ================================================= -->
-    <!-- HEADER -->
-    <!-- ================================================= -->
-    <div class="sa-page-heading flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-6">
-
+<main class="sa-admin-page sa-admin-page--drivers">
+    <header class="sa-admin-heading">
         <div>
-            <h1 class="text-3xl font-black">Quản lý tài xế</h1>
-
-            <p class="text-slate-400 mt-1">
-                Thêm tài xế, cập nhật hồ sơ và theo dõi trạng thái làm việc
-            </p>
+            <h1>Quản lý tài xế</h1>
+            <p>Thêm tài xế, cập nhật hồ sơ và theo dõi trạng thái làm việc</p>
         </div>
-
         {% if can_manage_fleet %}
-        <button
-            onclick="openCreateDriverModal()"
-            class="bg-blue-600 hover:bg-blue-700 px-5 py-3 rounded-xl font-bold transition">
-            + Thêm tài xế
+        <button type="button" onclick="openCreateDriverModal()" class="ds-btn ds-btn--primary">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg> Thêm tài xế
         </button>
         {% endif %}
+    </header>
 
-    </div>
-
-    <!-- ================================================= -->
-    <!-- THỐNG KÊ -->
-    <!-- ================================================= -->
-    <div class="sa-metrics grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-            <p class="text-slate-400 text-sm">
-                👨‍✈️ Tổng tài xế
-            </p>
-
-            <h2 id="totalDrivers"
-                class="text-4xl font-black mt-2">
-                0
-            </h2>
+    <dl class="sa-admin-metrics" aria-label="Số liệu chính">
+        <div class="sa-admin-metric sa-admin-metric--info">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-14a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg><span>Tổng tài xế</span></dt>
+            <dd id="totalDrivers" class="tabular-nums">0</dd>
         </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-            <p class="text-slate-400 text-sm">
-                🟢 Đang làm
-            </p>
-
-            <h2 id="workingDrivers"
-                class="text-4xl font-black mt-2 text-green-400">
-                0
-            </h2>
+        <div class="sa-admin-metric sa-admin-metric--safe">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-13 0 2.5 2.5L16 9"/></svg><span>Đang làm</span></dt>
+            <dd id="workingDrivers" class="tabular-nums">0</dd>
         </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-            <p class="text-slate-400 text-sm">
-                🟡 Nghỉ
-            </p>
-
-            <h2 id="restingDrivers"
-                class="text-4xl font-black mt-2 text-yellow-400">
-                0
-            </h2>
+        <div class="sa-admin-metric sa-admin-metric--caution">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM10 9v6m4-6v6"/></svg><span>Nghỉ</span></dt>
+            <dd id="restingDrivers" class="tabular-nums">0</dd>
         </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5">
-            <p class="text-slate-400 text-sm">
-                🔴 Tạm khóa
-            </p>
-
-            <h2 id="lockedDrivers"
-                class="text-4xl font-black mt-2 text-red-400">
-                0
-            </h2>
+        <div class="sa-admin-metric sa-admin-metric--danger">
+            <dt><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h14v10H5zm3 0V7a4 4 0 1 1 8 0v4m-4 4v2"/></svg><span>Tạm khóa</span></dt>
+            <dd id="lockedDrivers" class="tabular-nums">0</dd>
         </div>
+    </dl>
 
+    <div class="sa-admin-filter">
+        <div>
+            <label class="ds-field__label" for="searchDriver">Tìm kiếm</label>
+            <div class="sa-admin-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.5 4.5L21 21"/></svg>
+                <input id="searchDriver" onkeyup="filterDrivers()" placeholder="Tên, số điện thoại hoặc GPLX" class="ds-input">
+            </div>
+        </div>
     </div>
-
-    <!-- ================================================= -->
-    <!-- TÌM KIẾM -->
-    <!-- ================================================= -->
-    <div class="mb-6">
-
-        <input
-            id="searchDriver"
-            onkeyup="filterDrivers()"
-            placeholder="🔍 Tìm theo tên, số điện thoại, GPLX..."
-            class="w-full p-4 rounded-2xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
-
-    </div>
-
-    <!-- ================================================= -->
-    <!-- DANH SÁCH TÀI XẾ -->
-    <!-- ================================================= -->
-    <div id="drivers"
-         class="grid grid-cols-1 md:grid-cols-2 gap-5">
-    </div>
-
+    <p class="sa-admin-view-only"><span aria-hidden="true">○</span> Quyền xem hồ sơ</p>
+    <div id="drivers" class="sa-admin-records"></div>
 </main>
 
-<!-- ================================================= -->
-<!-- MODAL THÊM TÀI XẾ -->
-<!-- ================================================= -->
 <div id="createDriverModal"
-     class="hidden fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
+     class="hidden sa-admin-modal">
 
-    <div class="max-w-2xl mx-auto mt-8 mb-8 bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl">
+    <div class="sa-admin-modal__panel" role="dialog" aria-labelledby="create-driver-title">
 
-        <div class="flex justify-between items-center p-6 border-b border-slate-800">
+        <div class="sa-admin-modal__head">
 
             <div>
-                <h2 class="text-2xl font-black">
+                <h2 id="create-driver-title">
                     Thêm tài xế mới
                 </h2>
 
-                <p class="text-slate-400 text-sm mt-1">
+                <p class="sa-admin-caption">
                     Hệ thống sẽ tạo tài khoản đăng nhập cho tài xế
                 </p>
             </div>
 
             <button
-                onclick="closeCreateDriverModal()"
-                class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-red-600 transition font-bold">
+                type="button" aria-label="Đóng" onclick="closeCreateDriverModal()"
+                class="ds-btn sa-admin-modal__close">
                 ✕
             </button>
 
@@ -146,24 +90,24 @@
 
         <form id="createDriverForm"
               onsubmit="createDriver(event)"
-              class="p-6 space-y-4">
+              class="sa-admin-modal__form">
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="sa-admin-form-pair">
 
                 <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase">
+                    <label class="ds-field__label" for="new_username">
                         Tên đăng nhập *
                     </label>
 
                     <input
                         id="new_username"
                         required
-                        class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"
+                        class="ds-input"
                         placeholder="Ví dụ: taixe_nguyenan">
                 </div>
 
                 <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase">
+                    <label class="ds-field__label" for="new_password">
                         Mật khẩu *
                     </label>
 
@@ -171,69 +115,69 @@
                         id="new_password"
                         type="password"
                         required
-                        class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"
+                        class="ds-input"
                         placeholder="Nhập mật khẩu ban đầu">
                 </div>
 
             </div>
 
             <div>
-                <label class="text-xs text-slate-400 font-bold uppercase">
+                <label class="ds-field__label" for="new_fullname">
                     Họ tên *
                 </label>
 
                 <input
                     id="new_fullname"
                     required
-                    class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"
+                    class="ds-input"
                     placeholder="Họ và tên tài xế">
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="sa-admin-form-pair">
 
                 <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase">
+                    <label class="ds-field__label" for="new_phone">
                         Số điện thoại
                     </label>
 
                     <input
                         id="new_phone"
-                        class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"
+                        class="ds-input"
                         placeholder="Số điện thoại">
                 </div>
 
                 <div>
-                    <label class="text-xs text-slate-400 font-bold uppercase">
+                    <label class="ds-field__label" for="new_license">
                         Số GPLX
                     </label>
 
                     <input
                         id="new_license"
-                        class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"
+                        class="ds-input"
                         placeholder="Số giấy phép lái xe">
                 </div>
 
             </div>
 
             <div>
-                <label class="text-xs text-slate-400 font-bold uppercase">
+                <label class="ds-field__label" for="new_address">
                     Địa chỉ
                 </label>
 
                 <input
                     id="new_address"
-                    class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500"
+                    class="ds-input"
                     placeholder="Địa chỉ">
             </div>
 
             <div>
-                <label class="text-xs text-slate-400 font-bold uppercase">
+                <label class="ds-field__label" for="new_status">
                     Trạng thái
                 </label>
 
                 <select
                     id="new_status"
-                    class="w-full mt-1 p-3 rounded-xl bg-slate-800 border border-slate-700 outline-none focus:border-blue-500">
+                    class="ds-input">
 
                     <option value="dang_lam">
                         Đang làm
@@ -250,19 +194,19 @@
                 </select>
             </div>
 
-            <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-3">
+            <div class="sa-admin-modal__actions">
 
                 <button
                     type="button"
                     onclick="closeCreateDriverModal()"
-                    class="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold transition">
+                    class="ds-btn">
                     Hủy
                 </button>
 
                 <button
                     id="createDriverButton"
                     type="submit"
-                    class="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 font-bold transition">
+                    class="ds-btn ds-btn--primary">
                     Thêm tài xế
                 </button>
 

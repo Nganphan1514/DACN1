@@ -1,12 +1,27 @@
 {% macro nav_link(path, label) -%}
+{% set nav_icons = {
+    '/admin/dashboard': 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    '/admin/operations': 'M3 12h4l3-7 4 14 3-7h4',
+    '/admin/drivers': 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+    '/admin/vehicles': 'M5 17v3m14-3v3M5 13h.01M19 13h.01M5 9l2-5h10l2 5m-14 0h14a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2Z',
+    '/admin/scheduler': 'M4 6h16v15H4zM4 10h16M8 3v5m8-5v5m-7 7h2m2 0h2',
+    '/admin/reports': 'M6 3h9l3 3v15H6zM14 3v4h4m-9 5h6m-6 4h6',
+    '/admin/analytics': 'M4 4v16h16M8 15v-3m4 3V7m4 8V9'
+} %}
 <a class="ds-nav-link" href="{{ path }}"{% if request.path == path %} aria-current="page"{% endif %}>
-    {{ label }}
+    <svg class="ds-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="{{ nav_icons[path] }}"/>
+    </svg>
+    <span>{{ label }}</span>
     {% if operations_nav and path == '/admin/operations' %}<span id="sidebarPendingBadge" class="ds-nav-count">0</span>{% endif %}
 </a>
 {%- endmacro %}
 
 <header class="ds-topbar">
-    <button id="navToggle" class="ds-btn ds-btn--sm" type="button" aria-controls="sidebar" aria-expanded="false">Điều hướng</button>
+    <button id="navToggle" class="ds-btn ds-btn--sm" type="button" aria-controls="sidebar" aria-expanded="false">
+        <svg class="ds-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        Điều hướng
+    </button>
     <span class="ds-topbar__brand">Sleep Alert</span>
 </header>
 <div id="scrim" class="ds-scrim" aria-hidden="true"></div>
@@ -21,7 +36,10 @@
         </svg>
         <div><strong>Sleep Alert</strong><span>Giám sát tài xế bằng AI</span></div>
     </div>
-    <button id="navClose" class="ds-btn ds-btn--sm ds-nav-close" type="button" aria-controls="sidebar">Thu gọn menu</button>
+    <button id="navClose" class="ds-btn ds-btn--sm ds-nav-close" type="button" aria-controls="sidebar">
+        <svg class="ds-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14m7-10-3 3 3 3"/></svg>
+        Thu gọn menu
+    </button>
     <nav class="ds-nav" aria-label="Các trang quản lý">
         <section class="ds-nav-group" aria-labelledby="nav-monitor">
             <h2 id="nav-monitor" class="ds-nav__title">Giám sát</h2>
@@ -45,6 +63,9 @@
         <strong>{{ workspace_role }}</strong>
     </div>
     {% endif %}
-    <a class="ds-nav-link ds-nav-link--out" href="/logout">Đăng xuất</a>
+    <a class="ds-nav-link ds-nav-link--out" href="/logout">
+        <svg class="ds-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5m3-12 4 4-4 4m-5-4h12"/></svg>
+        Đăng xuất
+    </a>
 </aside>
 <script src="{{ url_for('static', filename='js/admin-navigation.js') }}" defer></script>

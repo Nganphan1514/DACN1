@@ -11,7 +11,7 @@
     {% for path, label, icon, views in driver_items %}
     <a class="sa-driver-link" href="/driver/{{ path }}?tai_xe_id={{ tai_xe_id }}"{% if current_view in views %} aria-current="{{ 'page' if current_view == path else 'location' }}"{% endif %}>
         <span class="material-icons-round" aria-hidden="true">{{ icon }}</span>
-        <span>{{ label }}</span>
+        <span class="sa-driver-label">{{ label }}</span>
     </a>
     {% endfor %}
 </nav>

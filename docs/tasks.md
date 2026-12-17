@@ -1,66 +1,114 @@
 # KẾ HOẠCH CÔNG VIỆC NÂNG CẤP GIAO DIỆN HỆ THỐNG (UI/UX REDESIGN TASKS)
 
-> **Quy tắc thực hiện:** Tuân thủ nghiêm ngặt [AGENTS.md](../AGENTS.md) và [requirements.md](../requirements.md).
+> **Quy tắc thực hiện:** Tuân thủ nghiêm ngặt [AGENTS.md](../AGENTS.md) và [requirements.md](requirements.md).
 > **Nguyên tắc vàng:** Chỉ chỉnh sửa giao diện (CSS, tokens, layout, JSX/HTML visual markup, icons, animation). **Tuyệt đối không sửa logic, API, database, AI hay test.**
 
 ---
 
 ## Giai đoạn 0 — Chuẩn bị & Khóa ranh giới an toàn
-- [ ] **T0.1 — Chạy kiểm thử baseline trước khi sửa UI:**
+- [x] **T0.1 — Chạy kiểm thử baseline trước khi sửa UI:**
   - Chạy `.\venv\Scripts\python.exe -m pytest -q --tb=short` và `cd mobile; npm test` để ghi nhận toàn bộ test pass trước khi bắt đầu.
-- [ ] **T0.2 — Chốt Design Direction & Bảng màu thống nhất (Web + Mobile):**
+  - Baseline ngày 17/12/2026 đạt **70/70 ca Python** và **4/4 ca Mobile**. Đã cài `pytest` từ danh sách phụ thuộc hiện có vào `venv`. Phiên chạy Python đặt `PYTHON_DOTENV_DISABLED=1` và bỏ `DATABASE_URL` để cô lập khỏi cấu hình cơ sở dữ liệu dùng chung. Mobile có cảnh báo Node `MODULE_TYPELESS_PACKAGE_JSON`.
+- [x] **T0.2 — Chốt Design Direction & Bảng màu thống nhất (Web + Mobile):**
   - Quyết định 1 bảng màu thống nhất cho toàn hệ thống (hoặc đồng bộ `design-system.css` + `sleep-alert-theme.js` trên Web với `mobile/src/theme/tokens.js` trên Mobile) để loại bỏ tình trạng lệch tông giữa trang dùng `ds-*` thuần, trang dùng Tailwind CDN và Mobile App.
   - Chốt bộ typography (font stack, kích thước tiêu đề, body, badge), radius scale, shadow/border tokens, và bộ icon nhất quán (`Material Icons Round` / SVG trên Web, `Ionicons` trên Mobile).
-- [ ] **T0.3 — Kiểm kê xung đột CSS hiện tại trên Web:**
+- [x] **T0.3 — Kiểm kê xung đột CSS hiện tại trên Web:**
   - Rà soát điểm giao nhau giữa `.ds-*`, `.sa-*`, `.v4-*` trong `backend/static/css/design-system.css` và các class Tailwind CDN trong `backend/templates/` để tránh vỡ layout khi chỉnh sửa.
+
+### Đặc tả UI áp dụng từ Giai đoạn 1
+
+Chọn nền tối xanh than và điểm nhấn xanh trời, lấy ba tầng bề mặt hiện tại của Mobile làm chuẩn cho Web và Mobile.
+
+| Vai trò | Giá trị |
+| --- | --- |
+| Nền trang / thẻ và panel / input và bề mặt nổi | `#090D16` / `#111827` / `#1A2234` |
+| Chữ chính / chữ phụ / chú thích | `#F8FAFC` / `#CBD5E1` / `#94A3B8` |
+| Viền trang trí / viền bề mặt nổi / viền nhận diện ô nhập | Trắng 7% / trắng 12% / `#64748B` |
+| Thương hiệu, liên kết, focus | `#0EA5E9`; dùng chữ `#090D16` trên nền thương hiệu |
+| Nút nền xanh có chữ trắng / hover | `#0369A1` / `#075985` |
+| Tỉnh táo / mất tập trung, mệt mỏi / buồn ngủ, người lạ, sai xe / đang xử lý / ngoại tuyến | `#34D399` / `#FBBF24` / `#F87171` / `#7DD3FC` / `#94A3B8` |
+
+- Giữ cùng mã màu cho các vai trò tương ứng trong CSS, Tailwind và Mobile. Ánh xạ `slate-950/900/800` theo ba tầng nền và `slate-200/400` theo chữ phụ và chú thích. Dùng `blue-600/700` cho nút chữ trắng và trạng thái hover, `sky-500` cho điểm nhấn. Giữ các key Mobile hiện có khi áp dụng bảng màu.
+- Cặp chữ/nền đã tính trên màu đặc. Chữ chú thích trên bề mặt nổi đạt 6,19:1, chữ trắng trên nút xanh đạt 5,93:1, chữ tối trên nền thương hiệu đạt 7,01:1. Màu cảnh báo dùng cho chữ trên bề mặt nổi đạt từ 5,74:1. Kiểm tra lại từng cặp khi áp dụng lớp phủ, alpha hoặc gradient.
+- Web dùng `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`. Mobile dùng font hệ điều hành và giữ tùy chỉnh cỡ chữ. Thang cỡ chữ và chiều cao dòng (rem quy đổi từ px trên Web với gốc 16 px, sp trên Mobile) gồm display 36/44, tiêu đề trang 28/36, tiêu đề mục 22/30, tiêu đề thẻ 18/26, body 16/24, chú thích 14/20, badge 12/18. Áp dụng `tabular-nums` cho số liệu, thời gian, tọa độ, biển số và điểm rủi ro.
+- Bo góc 8 cho phần tử nhỏ, 14 cho nút/ô nhập, 20 cho thẻ, 28 cho drawer/sheet, 999 cho pill (px trên Web, dp trên Mobile). Thẻ phân tầng bằng mặt nền và viền. Dùng hai mức bóng Web `0 4px 12px rgb(0 0 0 / .20)` và `0 16px 40px rgb(0 0 0 / .36)` cho bề mặt nổi và lớp phủ. Mobile dùng bóng đen tương ứng với elevation 2/8 trên Android, bán kính 6/16 và độ mờ 0.20/0.36 trên iOS.
+- Web dùng Material Icons Round và SVG cho logo hoặc biểu tượng riêng. Mobile dùng Ionicons. Dùng cùng ý nghĩa biểu tượng giữa hai nền tảng (dấu kiểm, cảnh báo, dấu lỗi, thông tin, mất kết nối). Mỗi trạng thái đi kèm nhãn chữ, biểu tượng và màu. Nút hành động Mobile có vùng chạm tối thiểu 48 dp và giữ safe area.
+
+### Kiểm kê CSS Web
+
+Trong 17 trang, `auth/login.html` và `admin/dashboard.html` chỉ dùng CSS chung. 15 trang còn lại dùng CSS chung và Tailwind CDN. Sáu template có thêm bản HTML cũ nằm trong comment, nên chỉ tính phần markup đang hoạt động khi rà soát cascade.
+
+| Điểm giao nhau | Cách xử lý khi áp dụng thiết kế |
+| --- | --- |
+| **Nền và font.** `body.sa-workspace` ghi đè nền/font của `body.v4-body`; `.sa-workspace` gán lại token V4 sang Forest/Sage. Các trang `.ds-body` đọc họ token `--sa-*`; utility `bg-slate-*` lấy màu từ bảng Tailwind riêng. | Đồng bộ token cho cả ba họ class và Tailwind trước khi đổi bố cục. Kiểm tra Admin Operations (dùng cả ba họ class), hai trang CSS thuần, Driver Schedules và Privacy. |
+| **Màu utility và ghi đè cục bộ.** `.sa-page-heading`, `.sa-metrics` và `.sa-operations-header` đặt lại nền/chữ, kể cả một số `text-emerald-*`, `text-red-*` và `text-blue-*`. Màu cứng trong class như `bg-[#14211b]` (Operations) và `bg-[#161f30]` (drawer trong UI Kit) đi ngoài bảng màu Tailwind. | Rà riêng chữ và liên kết trên từng header, thẻ KPI, drawer và phần tử dựng động. Đồng bộ cả `theme-color` trong template. |
+| **Viền và focus.** `.v4-surface` và `.v4-elevated` đặt toàn bộ `border`, cùng thuộc tính mà `border-emerald-500/40` và `hover:border-sky-500/40` dùng ở Driver Schedules. `.ds-body :focus-visible`, `.sa-workspace :focus-visible` và `.ds-input:focus` cũng cùng tác động lên focus. | Giữ một quy tắc cho từng thuộc tính cùng ngữ cảnh. Xác minh viền trạng thái thực tế và vòng focus khi điều hướng bàn phím. |
+| **Bố cục responsive.** Ở ≤960 px, `.sa-admin-content > main` đặt padding ngang cạnh `p-5`/`p-6`; `.sa-operations-header` đặt `top: 56px` cạnh `top-0`. Driver dùng `.sa-driver-page` với đệm đáy và thanh điều hướng cố định. Bảng `.ds-table` chuyển sang dạng thẻ ở ≤720 px. | Kiểm tra quanh ngưỡng 960/961 và 720/721 px, tránh trùng khoảng đệm, kiểm tra hàng cuối của trang Driver và giữ `data-label` trên bảng. |
+| **Reset, ẩn/hiện và chuyển động.** Tailwind Preflight có ở các trang CDN. `hidden` điều khiển panel tab Operations và thẻ chuyến đang chạy ở Driver Schedules. Quy tắc reduced motion hiện chỉ bao phủ hậu duệ của `.ds-body`, bỏ sót các trang Driver và hiệu ứng `.scanner-line` ở màn hình đăng ký khuôn mặt. | Giữ trạng thái `hidden` do JS điều khiển, kiểm tra heading/form ở cả hai nhóm trang và mở rộng reduced motion cho các màn hình liên quan. |
+
+### Phạm vi triển khai
+
+- Giai đoạn 0 ghi baseline, đặc tả và kiểm kê tại đây. Áp dụng token và sửa giao diện trong các giai đoạn tương ứng.
+- Dùng danh sách cho phép ở [AGENTS.md](../AGENTS.md) để rà từng diff. Với Web, đối chiếu Jinja, thuộc tính DOM, URL và event handler. Với Mobile, đối chiếu route, props/callback, quyền và hook. Chạy lại hai bộ test sau các thay đổi giao diện.
 
 ---
 
 ## Giai đoạn 1 — Design System & Thành phần dùng chung trên Web
-- [ ] **T1.1 — Chuẩn hóa `backend/static/css/design-system.css`:**
+- [x] **T1.1 — Chuẩn hóa `backend/static/css/design-system.css`:**
   - Tái cấu trúc biến CSS `:root` (nền, bề mặt 3 tầng, viền, chữ, màu thương hiệu, màu cảnh báo `safe`/`caution`/`danger`/`info`).
   - Chuẩn hóa hệ thống component CSS: `.ds-card`, `.ds-stat`, `.ds-btn`, `.ds-input`, `.ds-select`, `.ds-badge`, `.ds-table` (desktop table + mobile card view), `.ds-item`, `.ds-toast`, `.ds-skeleton`, `.sa-dialog`.
   - Bổ sung padding đáy hợp lý cho `.sa-driver-page` để nội dung không bị thanh bottom nav che mất.
   - Đảm bảo `@media (prefers-reduced-motion: reduce)` hoạt động đầy đủ.
-- [ ] **T1.2 — Đồng bộ `backend/static/js/sleep-alert-theme.js`:**
+- [x] **T1.2 — Đồng bộ `backend/static/js/sleep-alert-theme.js`:**
   - Cập nhật object màu `window.tailwind.config` khớp 100% với bảng màu trong `design-system.css` để các trang có Tailwind CDN hiển thị đồng bộ hoàn toàn.
-- [ ] **T1.3 — Nâng cấp giao diện component trong `backend/static/js/ui-kit.js`:**
+- [x] **T1.3 — Nâng cấp giao diện component trong `backend/static/js/ui-kit.js`:**
   - Làm đẹp giao diện `UI.openDrawer` (panel mượt, header/footer rõ ràng, scrollbar gọn), `UI.confirmAction` (chip lý do nhanh, phân cấp nút rõ), `UI.openLightbox` (hiển thị ảnh bằng chứng sắc nét, nút đóng dễ bấm), và `showDialog` (`dialog.sa-dialog`).
   - **Ràng buộc:** Giữ nguyên tên hàm, tham số, giá trị Promise trả về và `UI.hasPerm`.
-- [ ] **T1.4 — Nâng cấp thanh điều hướng dùng chung:**
+- [x] **T1.4 — Nâng cấp thanh điều hướng dùng chung:**
   - `backend/templates/shared/admin_navigation.html` & `backend/static/js/admin-navigation.js`: Tinh chỉnh layout sidebar (nhóm menu, icon SVG/nhãn, trạng thái active `aria-current="page"`, badge `#sidebarPendingBadge`, chế độ thu gọn desktop và drawer mobile). **Giữ nguyên** ID `sidebar`, `navToggle`, `navClose`, `scrim`.
   - `backend/templates/shared/driver_navigation.html`: Tinh chỉnh thanh điều hướng đáy (spacing 5 mục, icon + label căn giữa gọn, indicator active rõ, hiệu ứng blur/glass đẹp trên mobile).
 
 ---
 
 ## Giai đoạn 2 — Giao diện Đăng nhập & Trang công khai Web
-- [ ] **T2.1 — Thiết kế lại `backend/templates/auth/login.html`:**
+- [x] **T2.1 — Thiết kế lại `backend/templates/auth/login.html`:**
   - Làm mới bố cục 2 cột desktop / 1 cột mobile, phần giới thiệu **Sleep Alert** hiện đại, card đăng nhập nổi bật, input focus state rõ, nút hiện/ẩn mật khẩu (`#togglePassword`) tinh tế, hiển thị lỗi (`#message`) rõ ràng.
   - **Ràng buộc:** Giữ nguyên toàn bộ ID (`loginForm`, `username`, `password`, `togglePassword`, `loginBtn`, `message`) cho `backend/static/js/login.js`.
-- [ ] **T2.2 — Làm đẹp `backend/templates/privacy.html`:**
+- [x] **T2.2 — Làm đẹp `backend/templates/privacy.html`:**
   - Đồng bộ header, card nội dung, typography và khả năng đọc trên cả desktop và mobile.
+
+**Kiểm tra Giai đoạn 2 (17/12/2026).** Python đạt **70/70 ca**, Mobile đạt **4/4 ca**. Kiểm tra trên Chrome ở các chiều rộng 320, 375, 768, 1280 và 1440 px xác nhận hai trang không tràn ngang, biểu mẫu có vòng focus, nút Hiện/Ẩn mật khẩu hoạt động và lỗi hiển thị khi gửi biểu mẫu trống. Đã đối chiếu biểu thức Jinja2 và các thuộc tính mà `login.js` sử dụng.
 
 ---
 
 ## Giai đoạn 3 — Giao diện Web Quản trị (7 trang trong `backend/templates/admin/`)
-- [ ] **T3.1 — `backend/templates/admin/dashboard.html`:**
+- [x] **T3.1 — `backend/templates/admin/dashboard.html`:**
   - Làm mới phần Hero + badge trạng thái realtime (`[data-sync]`), khu vực `Công việc chính` (`sa-work-start`), 4 thẻ KPI (`ds-stats`) cân đối tương phản, bảng `Xe đang chạy` (`#xe_live`), thẻ `Kết nối camera` (`#device_status_list`), và danh sách `Xử lý cảnh báo` (`#alert_lifecycle_list`).
   - **Ràng buộc:** Giữ nguyên toàn bộ `data-monitor`, `data-update-alerts`, các ID số liệu/container để `admin-dashboard.js` chạy chính xác.
-- [ ] **T3.2 — `backend/templates/admin/operations.html`:**
+  - Kiểm tra ngày 17/12/2026 đạt **70/70 ca Python** và **4/4 ca Mobile**. Trên Chrome với dữ liệu mô phỏng, bố cục đạt ở 9 chiều rộng từ 320 đến 1440 px. Đã kiểm tra bảng xe, trạng thái camera, bộ lọc cảnh báo, thông báo SSE, mất đồng bộ và hiển thị theo quyền. Các biểu thức Jinja2, URL và hook hiện có được giữ nguyên.
+- [x] **T3.2 — `backend/templates/admin/operations.html`:**
   - Làm đẹp Top Command Bar sticky, thanh tab vận hành (`[data-operation-tab]`, `#cnt-*`), bố cục Master–Detail 2 cột (`#aiMasterList` / `#aiDetailPane`), và các tab `#panel-appeals`, `#panel-trips`, `#panel-requests`, `#panel-org`.
   - Kiểm tra hiển thị badge đếm, nút hành động và cuộn độc lập trên màn hình desktop `1280px`/`1440px` và mobile.
+  - Kiểm tra ngày 17/12/2026 đạt **70/70 ca Python** và **4/4 ca Mobile**. Chrome với dữ liệu mô phỏng đạt ở 320, 375, 768, 960, 961, 1280 và 1440 px. Đã xác nhận thanh lệnh cố định khi cuộn, badge đếm, chuyển tab, cuộn độc lập hai khung AI trên desktop, nút thao tác theo quyền, phóng ảnh bằng chứng và mở chi tiết nhật ký. Các biểu thức Jinja2 và hook hiện có được giữ nguyên. Trong script nội tuyến chỉ đổi class trình bày.
 - [ ] **T3.3 — `backend/templates/admin/drivers.html`:**
   - Chuẩn hóa header, bộ lọc tìm kiếm, thẻ/bảng danh sách tài xế, hiển thị trạng thái dữ liệu khuôn mặt & phân quyền, và styling các modal/drawer thao tác.
   - **Ràng buộc:** Không chạm vào `<script>` xử lý API CRUD / đăng ký khuôn mặt / phân công trong file.
+  - [x] Đã cập nhật tiêu đề, KPI, tìm kiếm, thẻ hồ sơ, trạng thái làm việc, chỉ báo quyền xem và modal thêm tài xế.
+  - [ ] Hiển thị trạng thái khuôn mặt trên thẻ tài xế cần bổ sung phần dựng dữ liệu. Trang hiện tại chưa hiển thị trường này.
 - [ ] **T3.4 — `backend/templates/admin/vehicles.html`:**
   - Chuẩn hóa danh sách xe, thẻ trạng thái xe/thiết bị camera, bộ lọc và modal tạo/sửa xe.
-- [ ] **T3.5 — `backend/templates/admin/scheduler.html`:**
+  - [x] Đã cập nhật tiêu đề, KPI, tìm kiếm, thẻ trạng thái xe, trường cập nhật xe và modal thêm xe.
+  - [ ] Hiển thị trạng thái thiết bị camera trên thẻ xe cần kết nối dữ liệu camera vào danh sách xe. Dashboard đã có khu vực kết nối camera riêng.
+- [x] **T3.5 — `backend/templates/admin/scheduler.html`:**
   - Làm đẹp giao diện điều phối lịch chạy, thẻ lịch, bộ lọc ngày/trạng thái, biểu mẫu tạo/sửa lịch, giữ nguyên toàn bộ ID & event bindings.
-- [ ] **T3.6 — `backend/templates/admin/reports.html`:**
+  - Tìm theo ngày hoặc trạng thái qua ô tìm kiếm có sẵn. Đã kiểm tra với ngày `2026-12-17` và trạng thái `Đã hủy`.
+- [x] **T3.6 — `backend/templates/admin/reports.html`:**
   - Chuẩn hóa giao diện danh sách báo cáo sự cố từ tài xế, bộ lọc trạng thái, thẻ chi tiết và nút xử lý.
-- [ ] **T3.7 — `backend/templates/admin/analytics.html`:**
+- [x] **T3.7 — `backend/templates/admin/analytics.html`:**
   - Làm mới 4 KPI cards (`#tong_canh_bao`, `#tong_buon_ngu`, `#tong_met_moi`, `#tong_bao_cao_su_co`), bảng `#top_tai_xe`, danh sách `#reportTypes`, nút xuất PDF (`/api/admin/export-pdf`).
   - Cập nhật cấu hình **màu sắc/lưới/font hiển thị** (chỉ visual options) cho `#sleepChart` và `#reportChart` hài hòa với theme mới.
+
+**Kiểm tra T3.3–T3.7 ngày 17/12/2026.** Python đạt **70/70 ca**, Mobile đạt **4/4 ca**. Chrome với dữ liệu mô phỏng đạt trên cả năm trang ở 320, 375, 768, 1280 và 1440 px. Đã kiểm tra tìm kiếm, lọc trạng thái, mở/đóng modal thêm, quyền xem, biểu đồ và liên kết PDF. Các ID, biểu thức Jinja2, URL và trình xử lý sự kiện hiện có được giữ nguyên.
 
 ---
 

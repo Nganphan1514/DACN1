@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#14211B">
+    <meta name="theme-color" content="#090D16">
     <title>Tổng quan · Sleep Alert</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}">
     <script src="{{ url_for('static', filename='js/ui-kit.js') }}"></script>
@@ -14,13 +14,18 @@
 <div class="ds-shell">
     {% include 'shared/admin_navigation.html' %}
 
-    <main id="main" class="ds-main">
-        <section class="ds-hero">
+    <main id="main" class="ds-main ds-dashboard">
+        <section class="ds-hero" aria-labelledby="dashboard-title">
             <div>
-                <h1 class="ds-display">{{ workspace_role if staff_workspace else 'Tổng quan' }}</h1>
-                <p>Tổng số tài xế: <span id="tong_tai_xe">–</span></p>
+                <h1 id="dashboard-title" class="ds-display">{{ workspace_role if staff_workspace else 'Tổng quan' }}</h1>
+                <p>Tổng số tài xế <strong id="tong_tai_xe" class="tabular-nums">–</strong></p>
             </div>
-            <span class="ds-sync" data-state="wait" data-sync><span class="ds-sync__dot"></span><span data-sync-text>Đang kết nối</span></span>
+            <span class="ds-sync" data-state="wait" data-sync>
+                <svg class="ds-sync__icon ds-sync__icon--wait" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                <svg class="ds-sync__icon ds-sync__icon--ok" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg>
+                <svg class="ds-sync__icon ds-sync__icon--bad" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg>
+                <span data-sync-text>Đang kết nối</span>
+            </span>
         </section>
 
         {% if staff_workspace %}
@@ -28,49 +33,76 @@
             <h2 id="work-start">Công việc chính</h2>
             <div class="sa-work-links">
                 {% if can_dispatch %}
-                <a href="/admin/scheduler"><strong>Điều phối lịch chạy</strong><span>Phân công tài xế và xe cho từng lịch.</span></a>
-                <a href="/admin/operations?tab=requests"><strong>Yêu cầu đổi lịch</strong><span>Theo dõi yêu cầu đổi lịch hoặc đổi xe.</span></a>
+                <a href="/admin/scheduler">
+                    <svg class="ds-dashboard__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v15H4zM4 10h16M8 3v5m8-5v5m-7 7h6"/></svg>
+                    <div><strong>Điều phối lịch chạy</strong><span>Phân công tài xế và xe cho từng lịch.</span></div>
+                </a>
+                <a href="/admin/operations?tab=requests">
+                    <svg class="ds-dashboard__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg>
+                    <div><strong>Yêu cầu đổi lịch</strong><span>Theo dõi yêu cầu đổi lịch hoặc đổi xe.</span></div>
+                </a>
                 {% else %}
-                <a href="/admin/operations?tab=ai"><strong>Theo dõi sự kiện AI</strong><span>Xem cảnh báo và bằng chứng của từng sự kiện.</span></a>
-                <a href="#h-cam"><strong>Kiểm tra camera</strong><span>Xem thiết bị trực tuyến và mất kết nối.</span></a>
+                <a href="/admin/operations?tab=ai">
+                    <svg class="ds-dashboard__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+                    <div><strong>Theo dõi sự kiện AI</strong><span>Xem cảnh báo và bằng chứng của từng sự kiện.</span></div>
+                </a>
+                <a href="#h-cam">
+                    <svg class="ds-dashboard__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
+                    <div><strong>Kiểm tra camera</strong><span>Xem thiết bị trực tuyến và mất kết nối.</span></div>
+                </a>
                 {% endif %}
-                <a href="/admin/reports"><strong>Báo cáo sự cố</strong><span>Xem báo cáo từ tài xế.</span></a>
+                <a href="/admin/reports">
+                    <svg class="ds-dashboard__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6zM14 3v5h4m-9 5h6m-6 4h6"/></svg>
+                    <div><strong>Báo cáo sự cố</strong><span>Xem báo cáo từ tài xế.</span></div>
+                </a>
             </div>
         </section>
         {% endif %}
 
         <section class="ds-stats" aria-label="Số liệu chính">
             <article class="ds-stat ds-stat--safe">
-                <div class="ds-stat__label"><span aria-hidden="true">●</span> Xe đang chạy</div>
+                <div class="ds-stat__label">
+                    <svg class="ds-dashboard__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17v3m14-3v3M5 13h.01M19 13h.01M5 9l2-5h10l2 5m-14 0h14a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2Z"/></svg>
+                    Xe đang chạy
+                </div>
                 <div id="xe_dang_hoat_dong" class="ds-stat__value">0</div>
                 <div class="ds-stat__hint">trên tổng <span id="tong_xe">0</span> xe</div>
             </article>
             <article class="ds-stat ds-stat--danger">
-                <div class="ds-stat__label"><span aria-hidden="true">▲</span> Cảnh báo AI hôm nay</div>
+                <div class="ds-stat__label">
+                    <svg class="ds-dashboard__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 17H2zM12 9v4m0 3h.01"/></svg>
+                    Cảnh báo AI hôm nay
+                </div>
                 <div id="canh_bao_hom_nay" class="ds-stat__value">0</div>
                 <div class="ds-stat__hint">Buồn ngủ, người lạ, sai xe</div>
             </article>
             <article class="ds-stat ds-stat--brand"{% if not can_monitor %} hidden{% endif %}>
-                <div class="ds-stat__label"><span aria-hidden="true">◉</span> Camera trực tuyến</div>
+                <div class="ds-stat__label">
+                    <svg class="ds-dashboard__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
+                    Camera trực tuyến
+                </div>
                 <div class="ds-stat__value"><span id="camera_online">–</span><small> / <span id="camera_total">–</span></small></div>
                 <div id="camera_hint" class="ds-stat__hint">Đang kiểm tra thiết bị</div>
             </article>
             <article class="ds-stat ds-stat--caution">
-                <div class="ds-stat__label"><span aria-hidden="true">◆</span> Báo cáo chờ xử lý</div>
+                <div class="ds-stat__label">
+                    <svg class="ds-dashboard__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6zM14 3v5h4m-6 4v3m0 3h.01"/></svg>
+                    Báo cáo chờ xử lý
+                </div>
                 <div id="bao_cao_chua_xu_ly" class="ds-stat__value">0</div>
                 <div class="ds-stat__hint">Phản ánh từ tài xế</div>
             </article>
         </section>
 
-        <div class="ds-grid-2">
+        <div class="ds-grid-2 ds-dashboard__panels">
             <section class="ds-card" aria-labelledby="h-live">
                 <div class="ds-card__head">
                     <div><h2 id="h-live" class="ds-display">Xe đang chạy</h2><p>Phiên lái và trạng thái AI mới nhất</p></div>
                 </div>
-                <div class="ds-table-wrap">
+                <div class="ds-table-wrap" role="region" aria-labelledby="h-live" tabindex="0">
                     <table class="ds-table">
-                        <thead><tr><th>Biển số</th><th>Tài xế</th><th>Phiên</th><th>Trạng thái AI</th><th>Điểm rủi ro</th><th>Cập nhật AI</th></tr></thead>
-                        <tbody id="xe_live"><tr><td colspan="6"><div class="ds-skeleton" style="height:48px"></div></td></tr></tbody>
+                        <thead><tr><th scope="col">Biển số</th><th scope="col">Tài xế</th><th scope="col">Phiên</th><th scope="col">Trạng thái AI</th><th scope="col">Điểm rủi ro</th><th scope="col">Cập nhật AI</th></tr></thead>
+                        <tbody id="xe_live"><tr><td colspan="6"><div class="ds-skeleton ds-dashboard__skeleton" aria-hidden="true"></div></td></tr></tbody>
                     </table>
                 </div>
             </section>
@@ -79,25 +111,27 @@
                 <div class="ds-card__head">
                     <div><h2 id="h-cam" class="ds-display">Kết nối camera</h2><p>Mất kết nối sau 60 giây không có heartbeat</p></div>
                 </div>
-                <div id="device_status_list" class="ds-card__body ds-stack"><div class="ds-skeleton" style="height:72px"></div></div>
+                <div id="device_status_list" class="ds-card__body ds-stack"><div class="ds-skeleton ds-dashboard__skeleton" aria-hidden="true"></div></div>
             </section>
         </div>
 
-        <section class="ds-card" style="margin-bottom:16px" aria-labelledby="h-life"{% if not can_monitor %} hidden{% endif %}>
+        <section class="ds-card ds-dashboard__alerts" aria-labelledby="h-life"{% if not can_monitor %} hidden{% endif %}>
             <div class="ds-card__head">
                 <div><h2 id="h-life" class="ds-display">{{ 'Xử lý cảnh báo' if can_update_alerts else 'Theo dõi cảnh báo' }}</h2>
                     <p>{{ 'Tiếp nhận, đóng hoặc gắn cờ báo sai từng sự kiện' if can_update_alerts else 'Xem nội dung và trạng thái xử lý từng sự kiện.' }}</p></div>
-                <label class="ds-sr" for="alert_status_filter">Lọc theo trạng thái</label>
-                <select id="alert_status_filter" class="ds-select">
-                    <option value="">Tất cả trạng thái</option>
-                    <option value="MOI">Mới</option>
-                    <option value="DA_TIEP_NHAN">Đã tiếp nhận</option>
-                    <option value="DANG_XU_LY">Đang xử lý</option>
-                    <option value="DA_DONG">Đã đóng</option>
-                    <option value="CANH_BAO_SAI">Cảnh báo sai</option>
-                </select>
+                <div class="ds-dashboard__filter">
+                    <label for="alert_status_filter">Lọc theo trạng thái</label>
+                    <select id="alert_status_filter" class="ds-select">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="MOI">Mới</option>
+                        <option value="DA_TIEP_NHAN">Đã tiếp nhận</option>
+                        <option value="DANG_XU_LY">Đang xử lý</option>
+                        <option value="DA_DONG">Đã đóng</option>
+                        <option value="CANH_BAO_SAI">Cảnh báo sai</option>
+                    </select>
+                </div>
             </div>
-            <div id="alert_lifecycle_list" class="ds-card__body ds-stack"><div class="ds-skeleton" style="height:72px"></div></div>
+            <div id="alert_lifecycle_list" class="ds-card__body ds-stack"><div class="ds-skeleton ds-dashboard__skeleton" aria-hidden="true"></div></div>
         </section>
 
         <div class="ds-grid-eq">
