@@ -28,6 +28,7 @@ def _make_jwt(app, user_id, vai_tro, tai_xe_id=None):
                 "cong_ty_id": 1,
                 "chi_nhanh_id": 10,
                 "doi_xe_id": 100,
+                "tv": 1,
             },
         )
 
@@ -83,7 +84,8 @@ def test_sprint4_violation_and_appeal_api_rbac():
     tok_ql = _make_jwt(app, 43, ROLE_QUAN_LY)
     tok_tx = _make_jwt(app, 44, ROLE_TAI_XE, tai_xe_id=501)
 
-    with patch("backend.middleware.auth_guard._is_account_active", return_value=True):
+    with patch("backend.middleware.auth_guard._is_account_active", return_value=True), \
+         patch("backend.middleware.auth_guard._is_token_version_valid", return_value=True):
         # 1. Dieu phoi vien & Giam sat bi chan 403 khi xac minh vi pham hoac xu ly khieu nai
         for tok in (tok_dpv, tok_gs):
             assert client.post(

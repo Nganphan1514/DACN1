@@ -63,9 +63,10 @@ def test_p1_04_create_schedule_rejects_non_default_initial_status():
     with app.app_context():
         tok_ql = create_access_token(
             identity="1",
-            additional_claims={"ten_dang_nhap": "admin", "vai_tro": ROLE_QUAN_LY},
+            additional_claims={"ten_dang_nhap": "admin", "vai_tro": ROLE_QUAN_LY, "tv": 1},
         )
-    with patch("backend.middleware.auth_guard._is_account_active", return_value=True):
+    with patch("backend.middleware.auth_guard._is_account_active", return_value=True), \
+         patch("backend.middleware.auth_guard._is_token_version_valid", return_value=True):
         res = client.post(
             "/api/admin/schedules",
             json={

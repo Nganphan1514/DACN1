@@ -1,7 +1,13 @@
 from flask import Blueprint, g, jsonify, render_template, request
 
-from backend.middleware.auth_guard import get_current_scope, require_role
-from core.ops_rules import DISPATCH_ROLES, MANAGER_CONTROL_ROLES, ROLE_TAI_XE, normalize_schedule_status
+from backend.middleware.auth_guard import get_current_scope, parse_json_object, require_role
+from core.ops_rules import (
+    DISPATCH_ROLES,
+    MANAGER_CONTROL_ROLES,
+    ROLE_TAI_XE,
+    mask_sensitive_id,
+    normalize_schedule_status,
+)
 from database.mysql_service import (
     lay_danh_sach_tai_xe,
     lay_danh_sach_xe_admin,
@@ -48,15 +54,23 @@ def api_admin_schedules():
 @scheduler_bp.route("/api/dispatch/schedules/options", methods=["GET"])
 @require_role(*DISPATCH_ROLES)
 def api_schedule_options():
-    drivers = lay_danh_sach_tai_xe()
-    vehicles = lay_danh_sach_xe_admin()
+    scope = get_current_scope()
+    drivers = lay_danh_sach_tai_xe(scope=scope)
+    vehicles = lay_danh_sach_xe_admin(scope=scope)
 
-    drivers = [item for item in drivers if item.get("trang_thai") == "dang_lam"]
+    filtered_drivers = []
+    for item in drivers:
+        if item.get("trang_thai") == "dang_lam":
+            masked = mask_sensitive_id(item.get("so_gplx"))
+            item["so_gplx_masked"] = masked
+            item["so_gplx"] = masked
+            filtered_drivers.append(item)
+
     vehicles = [item for item in vehicles if item.get("trang_thai") == "hoat_dong"]
 
     return jsonify({
         "success": True,
-        "drivers": drivers,
+        "drivers": filtered_drivers,
         "vehicles": vehicles,
     })
 
@@ -65,7 +79,9 @@ def api_schedule_options():
 @scheduler_bp.route("/api/dispatch/schedules", methods=["POST"])
 @require_role(*DISPATCH_ROLES)
 def api_create_schedule():
-    data = request.get_json(silent=True) or {}
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
 
     raw_init_status = data.get("trang_thai")
     if raw_init_status is not None and str(raw_init_status).strip().upper() not in ("", "CHO_XAC_NHAN"):
@@ -100,7 +116,9 @@ def api_create_schedule():
 @scheduler_bp.route("/api/dispatch/schedules/<int:lich_id>", methods=["PUT"])
 @require_role(*DISPATCH_ROLES)
 def api_update_schedule(lich_id):
-    data = request.get_json(silent=True) or {}
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
 
     ok, status_code, message = cap_nhat_lich_chay_v3(
         lich_id=lich_id,
@@ -114,6 +132,7 @@ def api_update_schedule(lich_id):
         ly_do=data.get("ly_do"),
         actor_id=g.current_user["id"],
         actor_role=g.current_user["vai_tro"],
+        scope=get_current_scope(),
     )
 
     return jsonify({"success": ok, "message": message}), status_code
@@ -122,7 +141,9 @@ def api_update_schedule(lich_id):
 @scheduler_bp.route("/api/admin/schedules/<int:lich_id>", methods=["DELETE"])
 @require_role(*MANAGER_CONTROL_ROLES)
 def api_delete_schedule(lich_id):
-    data = request.get_json(silent=True) or {}
+    data, err = parse_json_object(allow_empty=True)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
     ly_do_huy = data.get("ly_do_huy") or data.get("ly_do") or request.args.get("ly_do_huy")
 
     ok, status_code, message = huy_lich_chay_v3(
@@ -130,6 +151,7 @@ def api_delete_schedule(lich_id):
         ly_do_huy=ly_do_huy,
         actor_id=g.current_user["id"],
         actor_role=g.current_user["vai_tro"],
+        scope=get_current_scope(),
     )
     return jsonify({"success": ok, "message": message}), status_code
 
@@ -231,13 +253,16 @@ def api_admin_list_change_requests():
 @scheduler_bp.route("/api/admin/change-requests/<int:yeu_cau_id>/decide", methods=["POST"])
 @require_role(*MANAGER_CONTROL_ROLES)
 def api_admin_decide_change_request(yeu_cau_id):
-    data = request.get_json(silent=True) or {}
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
     ok, status_code, message = quan_ly_xu_ly_yeu_cau_doi_lich(
         yeu_cau_id=yeu_cau_id,
         quyet_dinh=data.get("quyet_dinh"),
         ly_do_tu_choi=data.get("ly_do_tu_choi") or data.get("ly_do"),
         actor_id=g.current_user["id"],
         actor_role=g.current_user["vai_tro"],
+        scope=get_current_scope(),
     )
     return jsonify({"success": ok, "message": message}), status_code
 
@@ -250,6 +275,7 @@ def api_admin_approve_change_request(yeu_cau_id):
         quyet_dinh="DA_DUYET",
         actor_id=g.current_user["id"],
         actor_role=g.current_user["vai_tro"],
+        scope=get_current_scope(),
     )
     return jsonify({"success": ok, "message": message}), status_code
 
@@ -257,12 +283,15 @@ def api_admin_approve_change_request(yeu_cau_id):
 @scheduler_bp.route("/api/admin/change-requests/<int:yeu_cau_id>/reject", methods=["POST"])
 @require_role(*MANAGER_CONTROL_ROLES)
 def api_admin_reject_change_request(yeu_cau_id):
-    data = request.get_json(silent=True) or {}
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
     ok, status_code, message = quan_ly_xu_ly_yeu_cau_doi_lich(
         yeu_cau_id=yeu_cau_id,
         quyet_dinh="TU_CHOI",
         ly_do_tu_choi=data.get("ly_do_tu_choi") or data.get("ly_do"),
         actor_id=g.current_user["id"],
         actor_role=g.current_user["vai_tro"],
+        scope=get_current_scope(),
     )
     return jsonify({"success": ok, "message": message}), status_code

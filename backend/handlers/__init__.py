@@ -1,0 +1,53 @@
+from backend.handlers.auth_handler import (
+    handle_auth_me,
+    handle_change_password,
+    handle_login,
+)
+from backend.handlers.trip_handler import (
+    handle_admin_device_connection_logs,
+    handle_admin_force_complete_trip,
+    handle_admin_trips,
+    handle_driver_camera_status,
+    handle_driver_complete_trip,
+    handle_driver_start_trip,
+    handle_driver_trips,
+)
+from backend.handlers.violation_handler import (
+    handle_admin_ai_events,
+    handle_admin_appeal_history,
+    handle_admin_appeals,
+    handle_admin_decide_appeal,
+    handle_admin_reject_ai_event,
+    handle_admin_verify_violation,
+    handle_admin_violations,
+    handle_driver_ai_events,
+    handle_driver_appeals,
+    handle_driver_create_appeal,
+    handle_driver_supplement_appeal,
+    handle_driver_verified_violations,
+)
+
+__all__ = [
+    "handle_login",
+    "handle_auth_me",
+    "handle_change_password",
+    "handle_driver_trips",
+    "handle_driver_start_trip",
+    "handle_driver_complete_trip",
+    "handle_driver_camera_status",
+    "handle_admin_trips",
+    "handle_admin_force_complete_trip",
+    "handle_admin_device_connection_logs",
+    "handle_admin_ai_events",
+    "handle_admin_verify_violation",
+    "handle_admin_reject_ai_event",
+    "handle_admin_violations",
+    "handle_admin_appeals",
+    "handle_admin_appeal_history",
+    "handle_admin_decide_appeal",
+    "handle_driver_ai_events",
+    "handle_driver_verified_violations",
+    "handle_driver_create_appeal",
+    "handle_driver_appeals",
+    "handle_driver_supplement_appeal",
+]

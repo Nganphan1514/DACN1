@@ -3,31 +3,50 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
-  Vibration,
   View,
 } from "react-native";
-import { Text } from "../theme/Typography";
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import * as Speech from "expo-speech";
-import { apiRequest } from "../config/api";
+import { apiRequest, getApiBaseUrl } from "../config/api";
 import { useAuth } from "../context/AuthContext";
+import {
+  stopAllAlerts,
+  triggerAlertnessCheckPrompt,
+  triggerCameraObstructedAlert,
+  triggerDistractionAlert,
+  triggerDrowsyAlarm,
+  triggerFatigueAlert,
+  triggerNetworkLostAlert,
+  triggerNetworkRestoredAlert,
+  triggerSpeakerSelfTest,
+} from "../services/alertAudioService";
 import { openNavigationToStop, syncDriverGpsToServer } from "../services/locationService";
-import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
+import {
+  createOfflineEvent,
+  enqueueOfflineEvent,
+  flushOfflineOutbox,
+  loadOutboxEvents,
+} from "../services/mobileOutboxService";
+import {
+  createOfflineMonitorEngine,
+  isTemporaryServerFailure,
+} from "../services/offlineMonitorEngine";
+import { Text } from "../theme/Typography";
+import { COLORS, RADIUS, TABULAR_NUMS, TYPOGRAPHY } from "../theme/tokens";
 
 const VOICE_COOLDOWN_MS = 6000;
+const OFFLINE_DROWSY_ALARM_COOLDOWN_MS = 4000;
+const OFFLINE_RECONNECT_PROBE_MS = 8000;
 
-const STATUS_BADGES = new Map([
-  ["BUON NGU", { label: "Buồn ngủ", icon: "warning-outline", color: COLORS.danger }],
-  ["MET MOI", { label: "Mệt mỏi", icon: "alert-circle-outline", color: COLORS.caution }],
-  ["MAT TAP TRUNG", { label: "Mất tập trung", icon: "eye-off-outline", color: COLORS.caution }],
-  ["TINH TAO", { label: "Tỉnh táo", icon: "checkmark-circle-outline", color: COLORS.safe }],
-  ["NGUOI LA", { label: "Người lạ", icon: "person-outline", color: COLORS.danger }],
-  ["SAI XE", { label: "Sai xe", icon: "car-outline", color: COLORS.danger }],
-  ["OFFLINE", { label: "Ngoại tuyến", icon: "cloud-offline-outline", color: COLORS.offline }],
-  ["SAN SANG", { label: "Sẵn sàng", icon: "videocam-outline", color: COLORS.info }],
-  ["TAM DUNG", { label: "Tạm dừng", icon: "pause-circle-outline", color: COLORS.textMuted }],
-]);
+function getStatusColor(status) {
+  if (status === "BUON NGU" || status === "KHONG PHAN HOI") return "#ef4444";
+  if (status === "CAMERA BI CHE") return "#f59e0b";
+  if (status === "MET MOI") return "#f97316";
+  if (status === "MAT TAP TRUNG") return "#eab308";
+  if (status === "TINH TAO") return "#22c55e";
+  return "#94a3b8";
+}
 
 export default function MonitorScreen() {
   const { user } = useAuth();
@@ -36,9 +55,15 @@ export default function MonitorScreen() {
   const runningRef = useRef(false);
   const sessionIdRef = useRef(0);
   const lastVoiceRef = useRef(0);
+  const lastProbeRef = useRef(0);
   const nearestStopRef = useRef(null);
+  const offlineEngineRef = useRef(createOfflineMonitorEngine());
 
   const [monitoring, setMonitoring] = useState(false);
+  const [isOfflineMode, setIsOfflineMode] = useState(false);
+  const [checkActive, setCheckActive] = useState(false);
+  const [countdownSec, setCountdownSec] = useState(0);
+  const [pendingOutboxCount, setPendingOutboxCount] = useState(0);
   const [nearestStop, setNearestStop] = useState(null);
   const [result, setResult] = useState({
     status: "SAN SANG",
@@ -53,8 +78,39 @@ export default function MonitorScreen() {
 
   const driverId = user?.tai_xe_id || user?.id;
 
+  async function refreshOutboxCount() {
+    const apiBaseUrl = await getApiBaseUrl();
+    const items = await loadOutboxEvents(AsyncStorage, { taiXeId: driverId, apiBaseUrl });
+    setPendingOutboxCount(items.length);
+    return items.length;
+  }
+
+  async function trySyncOutbox({ announce = false } = {}) {
+    try {
+      const apiBaseUrl = await getApiBaseUrl();
+      const outcome = await flushOfflineOutbox({
+        apiRequestFn: apiRequest,
+        storage: AsyncStorage,
+        taiXeId: driverId,
+        apiBaseUrl,
+      });
+      setPendingOutboxCount(outcome.remaining);
+      if (announce && outcome.ok) {
+        triggerNetworkRestoredAlert(outcome.synced);
+      }
+      return outcome;
+    } catch (_e) {
+      return { synced: 0, remaining: pendingOutboxCount, ok: false };
+    }
+  }
+
   useEffect(() => {
     let active = true;
+    refreshOutboxCount().then((count) => {
+      if (active && count > 0) {
+        trySyncOutbox({ announce: false });
+      }
+    });
     syncDriverGpsToServer().then((res) => {
       if (active && res.ok && res.data?.nearest_stop) {
         nearestStopRef.current = res.data.nearest_stop;
@@ -65,40 +121,75 @@ export default function MonitorScreen() {
       active = false;
       runningRef.current = false;
       sessionIdRef.current += 1;
-      Speech.stop();
+      stopAllAlerts();
     };
   }, []);
 
-  function triggerAlertFeedback(status) {
+  function triggerOnlineFeedback(status) {
     const now = Date.now();
     if (now - lastVoiceRef.current < VOICE_COOLDOWN_MS) return;
 
     if (status === "BUON NGU") {
-      Vibration.vibrate([0, 400, 200, 400]);
-      const stop = nearestStopRef.current;
-      const restMsg = stop
-        ? ` Gần đây có ${stop.name}, cách khoảng ${stop.distance_km} ki lô mét.`
-        : "";
-      Speech.speak(
-        `Cảnh báo. Tài xế đang buồn ngủ. Hãy dừng xe nghỉ ngơi ngay.${restMsg}`,
-        { language: "vi-VN", rate: 1.0 }
-      );
+      triggerDrowsyAlarm({ nearestStop: nearestStopRef.current, offline: false });
       lastVoiceRef.current = now;
     } else if (status === "MAT TAP TRUNG") {
-      Vibration.vibrate(250);
-      Speech.speak(
-        "Cảnh báo. Bạn đang mất tập trung. Hãy chú ý quan sát phía trước.",
-        { language: "vi-VN", rate: 1.0 }
-      );
+      triggerDistractionAlert();
       lastVoiceRef.current = now;
     } else if (status === "MET MOI") {
-      Vibration.vibrate(200);
-      Speech.speak("Bạn có dấu hiệu mệt mỏi. Hãy chú ý lái xe an toàn.", {
-        language: "vi-VN",
-        rate: 1.0,
-      });
+      triggerFatigueAlert();
       lastVoiceRef.current = now;
     }
+  }
+
+  async function handleOfflineFrame(base64Photo) {
+    const now = Date.now();
+    const offlineRes = offlineEngineRef.current.analyzeOfflineFrame(base64Photo, now);
+    setResult(offlineRes);
+    setCheckActive(offlineRes.checkActive);
+    setCountdownSec(offlineRes.countdownSec);
+
+    if (offlineRes.shouldPromptCheck) {
+      triggerAlertnessCheckPrompt();
+      lastVoiceRef.current = now;
+    } else if (offlineRes.shouldAlarmDrowsy) {
+      if (now - lastVoiceRef.current >= OFFLINE_DROWSY_ALARM_COOLDOWN_MS) {
+        triggerDrowsyAlarm({ nearestStop: nearestStopRef.current, offline: true });
+        lastVoiceRef.current = now;
+      }
+    } else if (offlineRes.cameraObstructed) {
+      if (now - lastVoiceRef.current >= VOICE_COOLDOWN_MS) {
+        triggerCameraObstructedAlert();
+        lastVoiceRef.current = now;
+      }
+    }
+
+    if (offlineRes.shouldEnqueueEvent) {
+      const apiBaseUrl = await getApiBaseUrl();
+      const ev = createOfflineEvent({
+        taiXeId: driverId,
+        type: offlineRes.eventType || "OFFLINE_UNRESPONSIVE",
+        riskScore: offlineRes.risk_score ?? 9,
+        reasons: offlineRes.reasons,
+      });
+      const updated = await enqueueOfflineEvent(ev, AsyncStorage, {
+        taiXeId: driverId,
+        apiBaseUrl,
+      });
+      setPendingOutboxCount(updated.length);
+    }
+  }
+
+  function handleConfirmAwake() {
+    stopAllAlerts();
+    const res = offlineEngineRef.current.confirmDriverAwake(Date.now());
+    setCheckActive(false);
+    setCountdownSec(0);
+    setResult((prev) => ({
+      ...prev,
+      status: res.status,
+      fatigue_score: res.fatigue_score,
+      reasons: res.reasons,
+    }));
   }
 
   async function loopAnalyze(mySession) {
@@ -115,29 +206,77 @@ export default function MonitorScreen() {
           if (!runningRef.current || sessionIdRef.current !== mySession) break;
 
           if (photo?.base64) {
-            const res = await apiRequest("/api/ai/analyze-frame", {
-              method: "POST",
-              body: JSON.stringify({
-                tai_xe_id: driverId,
-                image: `data:image/jpeg;base64,${photo.base64}`,
-              }),
-            });
+            const engineState = offlineEngineRef.current.getState();
+            const shouldTryServer =
+              !engineState.offline ||
+              start - lastProbeRef.current >= OFFLINE_RECONNECT_PROBE_MS;
 
-            if (!runningRef.current || sessionIdRef.current !== mySession) break;
+            let serverSucceeded = false;
 
-            if (res.data?.success && res.data.data) {
-              setErrorMsg("");
-              const d = res.data.data;
-              setResult(d);
-              triggerAlertFeedback(d.status);
-            } else {
-              setErrorMsg(res.data?.message || "Lỗi phân tích khung hình.");
+            if (shouldTryServer) {
+              lastProbeRef.current = start;
+              const res = await apiRequest("/api/ai/analyze-frame", {
+                method: "POST",
+                body: JSON.stringify({
+                  tai_xe_id: driverId,
+                  image: `data:image/jpeg;base64,${photo.base64}`,
+                }),
+                timeoutMs: engineState.offline ? 4500 : 8000,
+              });
+
+              if (!runningRef.current || sessionIdRef.current !== mySession) break;
+
+              if (res.data?.success && res.data.data) {
+                serverSucceeded = true;
+                const { transitionedToOnline } =
+                  offlineEngineRef.current.recordOnlineSuccess(Date.now());
+                setIsOfflineMode(false);
+                setCheckActive(false);
+                setCountdownSec(0);
+                setErrorMsg("");
+
+                const d = res.data.data;
+                setResult(d);
+                triggerOnlineFeedback(d.status);
+
+                if (transitionedToOnline) {
+                  trySyncOutbox({ announce: true });
+                }
+              } else if (isTemporaryServerFailure(res.status)) {
+                const { enteredOffline, offline } =
+                  offlineEngineRef.current.recordNetworkFailure(Date.now());
+                setIsOfflineMode(offline);
+                if (enteredOffline) {
+                  triggerNetworkLostAlert();
+                }
+                setErrorMsg(
+                  offline
+                    ? `Dịch vụ AI tạm gián đoạn (HTTP ${res.status}) — đang chạy NGOẠI TUYẾN dự phòng.`
+                    : res.data?.message || `Máy chủ AI tạm gián đoạn (HTTP ${res.status}). Đang thử lại...`
+                );
+              } else {
+                setErrorMsg(res.data?.message || "Lỗi phân tích khung hình.");
+              }
+            }
+
+            if (!serverSucceeded && offlineEngineRef.current.getState().offline) {
+              await handleOfflineFrame(photo.base64);
             }
           }
         }
-      } catch (e) {
+      } catch (_e) {
         if (runningRef.current && sessionIdRef.current === mySession) {
-          setErrorMsg("Mất kết nối tới máy chủ AI. Đang thử lại...");
+          const { enteredOffline, offline } =
+            offlineEngineRef.current.recordNetworkFailure(Date.now());
+          setIsOfflineMode(offline);
+          if (enteredOffline) {
+            triggerNetworkLostAlert();
+          }
+          setErrorMsg(
+            offline
+              ? "Mất mạng — đang chạy chế độ NGOẠI TUYẾN dự phòng."
+              : "Mất kết nối tới máy chủ AI. Đang thử lại..."
+          );
         }
       }
 
@@ -152,7 +291,11 @@ export default function MonitorScreen() {
       runningRef.current = false;
       sessionIdRef.current += 1;
       setMonitoring(false);
-      Speech.stop();
+      setCheckActive(false);
+      setCountdownSec(0);
+      stopAllAlerts();
+      offlineEngineRef.current.reset(Date.now());
+      setIsOfflineMode(false);
       apiRequest("/api/ai/reset-monitor", {
         method: "POST",
         body: JSON.stringify({ tai_xe_id: driverId }),
@@ -160,6 +303,8 @@ export default function MonitorScreen() {
       setResult((prev) => ({ ...prev, status: "TAM DUNG", reasons: [] }));
     } else {
       setErrorMsg("");
+      offlineEngineRef.current.reset(Date.now());
+      lastProbeRef.current = 0;
       sessionIdRef.current += 1;
       const mySession = sessionIdRef.current;
       runningRef.current = true;
@@ -179,7 +324,7 @@ export default function MonitorScreen() {
           <Ionicons name="videocam-outline" size={32} color={COLORS.info} />
           <Text style={styles.title} accessibilityRole="header">Cần quyền camera</Text>
           <Text style={styles.sub}>
-            Chế độ giám sát dự phòng cần camera trước điện thoại để phát hiện buồn ngủ khi camera trên xe gặp sự cố.
+            Chế độ giám sát dự phòng cần mở camera trước điện thoại để phát hiện buồn ngủ khi camera trên xe gặp sự cố (hỗ trợ cả chế độ ngoại tuyến khi mất mạng).
           </Text>
           <TouchableOpacity style={styles.startBtn} onPress={requestPermission} accessibilityRole="button">
             <Text style={styles.btnText}>Cấp quyền camera</Text>
@@ -189,32 +334,82 @@ export default function MonitorScreen() {
     );
   }
 
-  const { color: statusColor, icon: statusIcon, label: statusLabel } = STATUS_BADGES.get(result.status) || {
-    color: COLORS.textMuted,
-    icon: "information-circle-outline",
-    label: result.status,
-  };
+  const statusColor = getStatusColor(result.status);
   const fatiguePct = Math.max(0, Math.min(100, Number(result.fatigue_score || 0)));
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={styles.headerRow}>
         <Text style={styles.title} accessibilityRole="header">Giám sát AI dự phòng</Text>
-        <View style={[styles.statusPill, { borderColor: statusColor }]}>
-          <Ionicons name={statusIcon} size={20} color={statusColor} />
-          <Text style={[styles.statusPillText, { color: statusColor }]}>{statusLabel}</Text>
+        <View style={styles.headerActions}>
+          <View
+            style={[
+              styles.modeBadge,
+              isOfflineMode ? styles.modeBadgeOffline : styles.modeBadgeOnline,
+            ]}
+          >
+            <Ionicons
+              name={isOfflineMode ? "cloud-offline-outline" : "cloud-done-outline"}
+              size={16}
+              color={COLORS.textPrimary}
+            />
+            <Text style={styles.modeBadgeText}>
+              {isOfflineMode ? "OFFLINE" : "ONLINE"}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.testAudioBtn}
+            onPress={triggerSpeakerSelfTest}
+            accessibilityRole="button"
+          >
+            <Ionicons name="volume-high-outline" size={18} color={COLORS.info} />
+            <Text style={styles.testAudioText}>Thử loa</Text>
+          </TouchableOpacity>
         </View>
       </View>
 
       <ScrollView style={styles.body} contentContainerStyle={styles.content} removeClippedSubviews={false}>
         <View style={[styles.cameraWrap, { borderColor: statusColor }]}>
           <CameraView ref={cameraRef} style={styles.camera} facing="front" />
+          <View style={[styles.statusPill, { borderColor: statusColor }]}>
+            <Ionicons name="pulse-outline" size={18} color={statusColor} />
+            <Text style={[styles.statusPillText, { color: statusColor }]}>
+              {isOfflineMode ? `${result.status} (OFFLINE)` : result.status}
+            </Text>
+          </View>
+
+          {checkActive ? (
+            <View style={styles.offlineCheckOverlay}>
+              <Text style={styles.offlineCheckTitle}>
+                ⚠️ KIỂM TRA TỈNH TÁO NGOẠI TUYẾN
+              </Text>
+              <Text style={styles.offlineCheckSub}>
+                {countdownSec > 0
+                  ? `Bấm xác nhận trong ${countdownSec} giây để tắt cảnh báo buồn ngủ`
+                  : "KHÔNG CÓ PHẢN HỒI! HÃY DỪNG XE NGHỈ NGƠI NGAY!"}
+              </Text>
+              <TouchableOpacity
+                style={styles.confirmAwakeBtn}
+                onPress={handleConfirmAwake}
+                accessibilityRole="button"
+              >
+                <Text style={styles.confirmAwakeText}>✋ TÔI ĐANG TỈNH TÁO</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
         </View>
 
+        {/* FATIGUE BAR */}
         <View style={styles.panel}>
           <View style={styles.rowBetween}>
-            <Text style={styles.label}>Mức độ mệt mỏi</Text>
-            <Text style={[styles.pctText, { color: statusColor }]}>{fatiguePct.toFixed(0)}%</Text>
+            <Text style={styles.label}>
+              {isOfflineMode
+                ? "Mức độ mệt mỏi (Dự phòng cục bộ)"
+                : "Mức độ mệt mỏi (Fatigue)"}
+            </Text>
+            <Text style={[styles.pctText, { color: statusColor }]}>
+              {fatiguePct.toFixed(0)}%
+            </Text>
           </View>
           <View
             style={styles.barTrack}
@@ -222,33 +417,43 @@ export default function MonitorScreen() {
             accessibilityLabel="Mức độ mệt mỏi"
             accessibilityValue={{ text: `${fatiguePct.toFixed(0)} phần trăm` }}
           >
-            <View style={[styles.barFill, { width: `${fatiguePct}%`, backgroundColor: statusColor }]} />
+            <View
+              style={[
+                styles.barFill,
+                { width: `${fatiguePct}%`, backgroundColor: statusColor },
+              ]}
+            />
           </View>
-          <View style={styles.metrics}>
-            {[
-              ["EAR", Number(result.ear || 0).toFixed(2)],
-              ["MAR", Number(result.mar || 0).toFixed(2)],
-              ["Pitch", `${Number(result.pitch || 0).toFixed(1)}°`],
-              ["Yaw", `${Number(result.yaw || 0).toFixed(1)}°`],
-            ].map(([label, value]) => (
-              <View key={label} style={styles.metric}>
-                <Text style={styles.metricLabel}>{label}</Text>
-                <Text style={styles.metricValue}>{value}</Text>
-              </View>
-            ))}
-          </View>
+
+          <Text style={styles.metrics}>
+            {isOfflineMode
+              ? "Chế độ ngoại tuyến: Giám sát camera cục bộ + còi/giọng nói + kiểm tra tỉnh táo định kỳ"
+              : `EAR: ${Number(result.ear || 0).toFixed(2)} • MAR: ${Number(result.mar || 0).toFixed(2)} • Pitch: ${Number(result.pitch || 0).toFixed(1)}° • Yaw: ${Number(result.yaw || 0).toFixed(1)}°`}
+          </Text>
 
           {result.reasons && result.reasons.length > 0 ? (
-            <Text style={[styles.reasons, { color: statusColor }]}>Lý do: {result.reasons.join(", ")}</Text>
+            <Text style={[styles.reasons, { color: statusColor }]}>
+              Lý do: {result.reasons.join(", ")}
+            </Text>
           ) : null}
 
-          {errorMsg ? (
-            <View style={styles.error} accessibilityRole="alert">
-              <Ionicons name="alert-circle-outline" size={20} color={COLORS.danger} />
-              <Text style={styles.errorText}>{errorMsg}</Text>
-            </View>
-          ) : null}
+          {errorMsg ? <Text style={styles.err} accessibilityRole="alert">{errorMsg}</Text> : null}
         </View>
+
+        {pendingOutboxCount > 0 ? (
+          <View style={styles.outboxBanner}>
+            <Text style={styles.outboxText}>
+              📦 Đang lưu tạm {pendingOutboxCount} cảnh báo ngoại tuyến
+            </Text>
+            <TouchableOpacity
+              style={styles.syncNowBtn}
+              onPress={() => trySyncOutbox({ announce: true })}
+              accessibilityRole="button"
+            >
+              <Text style={styles.syncNowText}>Đồng bộ</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         {nearestStop ? (
           <TouchableOpacity
@@ -257,10 +462,9 @@ export default function MonitorScreen() {
             accessibilityRole="button"
           >
             <Ionicons name="navigate-outline" size={20} color={COLORS.caution} />
-            <View style={styles.restDetails}>
-              <Text style={styles.restTitle}>Chỉ đường đến điểm nghỉ gần nhất</Text>
-              <Text style={styles.restShortcutText}>{nearestStop.name} ({nearestStop.distance_km} km)</Text>
-            </View>
+            <Text style={styles.restShortcutText}>
+              Chỉ đường đến điểm nghỉ gần nhất: {nearestStop.name} ({nearestStop.distance_km} km)
+            </Text>
           </TouchableOpacity>
         ) : null}
       </ScrollView>
@@ -272,7 +476,9 @@ export default function MonitorScreen() {
           accessibilityRole="button"
         >
           <Ionicons name={monitoring ? "pause-outline" : "play-outline"} size={20} color={COLORS.textPrimary} />
-          <Text style={styles.btnText}>{monitoring ? "Tạm dừng giám sát" : "Bắt đầu giám sát dự phòng"}</Text>
+          <Text style={styles.btnText}>
+            {monitoring ? "Tạm dừng giám sát" : "Bắt đầu giám sát dự phòng"}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -282,91 +488,86 @@ export default function MonitorScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.bgCanvas },
   body: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 12, gap: 10 },
-  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, gap: 6 },
-  title: { color: COLORS.textPrimary, fontSize: 22, lineHeight: 30, fontWeight: "800" },
+  content: { paddingHorizontal: 16, paddingBottom: 12, gap: 10 },
   centerBox: { flexGrow: 1, justifyContent: "center", padding: 16 },
   permissionCard: {
-    alignSelf: "center",
-    width: "100%",
-    maxWidth: 440,
-    alignItems: "center",
-    gap: 12,
-    padding: 20,
-    backgroundColor: COLORS.surfaceCard,
-    borderRadius: RADIUS.card,
-    borderWidth: 1,
-    borderColor: COLORS.borderElevated,
+    alignSelf: "center", width: "100%", maxWidth: 440, alignItems: "center", gap: 12,
+    padding: 20, backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.card,
+    borderWidth: 1, borderColor: COLORS.borderElevated,
   },
-  sub: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, textAlign: "center" },
+  headerRow: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, gap: 6 },
+  title: { color: COLORS.textPrimary, ...TYPOGRAPHY.sectionTitle },
+  sub: { color: COLORS.textSecondary, ...TYPOGRAPHY.body, textAlign: "center" },
+  headerActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  modeBadge: {
+    flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10,
+    paddingVertical: 5, borderRadius: RADIUS.pill,
+  },
+  modeBadgeOnline: { backgroundColor: COLORS.safeDark },
+  modeBadgeOffline: { backgroundColor: COLORS.cautionDark },
+  modeBadgeText: { color: COLORS.textPrimary, ...TYPOGRAPHY.badge, fontWeight: "800" },
+  testAudioBtn: {
+    minHeight: 48, flexDirection: "row", alignItems: "center", gap: 6,
+    backgroundColor: COLORS.surfaceElevated, borderWidth: 1, borderColor: COLORS.borderControl,
+    borderRadius: RADIUS.button, paddingHorizontal: 12, paddingVertical: 6,
+  },
+  testAudioText: { color: COLORS.textPrimary, ...TYPOGRAPHY.control },
   cameraWrap: {
-    flexGrow: 1,
-    minHeight: 192,
-    borderRadius: RADIUS.card,
-    backgroundColor: COLORS.surfaceCard,
-    overflow: "hidden",
-    borderWidth: 2,
+    minHeight: 240, backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.card,
+    borderWidth: 2, overflow: "hidden",
   },
   camera: { flex: 1 },
   statusPill: {
-    alignSelf: "flex-start",
-    maxWidth: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: COLORS.surfaceCard,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderWidth: 1,
-    borderRadius: RADIUS.pill,
+    position: "absolute", top: 8, left: 8, right: 8, alignSelf: "flex-start",
+    flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: COLORS.surfaceCard,
+    paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderRadius: RADIUS.pill,
   },
-  statusPillText: { fontWeight: "800", fontSize: 14, lineHeight: 20, flexShrink: 1 },
+  statusPillText: { ...TYPOGRAPHY.control, flexShrink: 1 },
+  offlineCheckOverlay: {
+    position: "absolute", left: 8, right: 8, bottom: 8, padding: 12, gap: 6,
+    backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.input,
+    borderWidth: 2, borderColor: COLORS.caution, alignItems: "center",
+  },
+  offlineCheckTitle: { color: COLORS.caution, ...TYPOGRAPHY.control, textAlign: "center" },
+  offlineCheckSub: { color: COLORS.textPrimary, ...TYPOGRAPHY.body, textAlign: "center" },
+  confirmAwakeBtn: {
+    width: "100%", minHeight: 48, backgroundColor: COLORS.safeDark,
+    borderRadius: RADIUS.button, padding: 8, alignItems: "center", justifyContent: "center",
+  },
+  confirmAwakeText: { color: COLORS.textPrimary, ...TYPOGRAPHY.control, textAlign: "center" },
   panel: {
-    backgroundColor: COLORS.surfaceCard,
-    borderRadius: RADIUS.card,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: COLORS.borderElevated,
-    gap: 8,
+    backgroundColor: COLORS.surfaceCard, borderRadius: RADIUS.card, padding: 12, gap: 8,
+    borderWidth: 1, borderColor: COLORS.borderElevated,
   },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
-  label: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, fontWeight: "700", flexShrink: 1 },
-  pctText: { ...TABULAR_NUMS, fontSize: 22, lineHeight: 30, fontWeight: "800" },
+  label: { color: COLORS.textSecondary, ...TYPOGRAPHY.control, flexShrink: 1 },
+  pctText: { ...TABULAR_NUMS, ...TYPOGRAPHY.sectionTitle },
   barTrack: { height: 8, backgroundColor: COLORS.surfaceElevated, borderRadius: RADIUS.pill, overflow: "hidden" },
   barFill: { height: "100%", borderRadius: RADIUS.pill },
-  metrics: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  metric: { flexGrow: 1, flexBasis: 62, padding: 6, borderRadius: RADIUS.small, backgroundColor: COLORS.surfaceElevated },
-  metricLabel: { color: COLORS.textSecondary, fontSize: 12, lineHeight: 18 },
-  metricValue: { ...TABULAR_NUMS, color: COLORS.textPrimary, fontSize: 18, lineHeight: 26, fontWeight: "800" },
-  reasons: { fontSize: 14, lineHeight: 20, fontWeight: "700" },
-  error: { flexDirection: "row", alignItems: "flex-start", gap: 8, backgroundColor: COLORS.dangerTint, borderRadius: RADIUS.input, padding: 8 },
-  errorText: { color: COLORS.danger, fontSize: 14, lineHeight: 20, flex: 1 },
-  actions: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, borderTopWidth: 1, borderTopColor: COLORS.borderSubtle },
+  metrics: { ...TABULAR_NUMS, ...TYPOGRAPHY.body, color: COLORS.textSecondary },
+  reasons: { ...TYPOGRAPHY.control },
+  err: { color: COLORS.danger, ...TYPOGRAPHY.body },
+  outboxBanner: {
+    flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8,
+    backgroundColor: COLORS.surfaceElevated, borderRadius: RADIUS.input,
+    padding: 10, borderWidth: 1, borderColor: COLORS.borderControl,
+  },
+  outboxText: { ...TABULAR_NUMS, ...TYPOGRAPHY.control, color: COLORS.caution, flex: 1 },
+  syncNowBtn: {
+    minHeight: 48, justifyContent: "center", backgroundColor: COLORS.primaryDark,
+    paddingHorizontal: 12, paddingVertical: 6, borderRadius: RADIUS.button,
+  },
+  syncNowText: { color: COLORS.textPrimary, ...TYPOGRAPHY.control },
+  actions: { paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderTopColor: COLORS.borderSubtle },
   startBtn: {
-    minHeight: 48,
-    flexDirection: "row",
-    gap: 8,
-    backgroundColor: COLORS.primaryDark,
-    borderRadius: RADIUS.button,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    alignItems: "center",
-    justifyContent: "center",
+    minHeight: 48, flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center",
+    backgroundColor: COLORS.primaryDark, borderRadius: RADIUS.button, paddingHorizontal: 14, paddingVertical: 10,
   },
   stopBtn: { backgroundColor: COLORS.dangerDark },
-  btnText: { color: COLORS.textPrimary, fontWeight: "700", fontSize: 14, lineHeight: 20, flexShrink: 1, textAlign: "center" },
+  btnText: { ...TYPOGRAPHY.control, color: COLORS.textPrimary, fontWeight: "700", flexShrink: 1, textAlign: "center" },
   restShortcutBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 48,
-    backgroundColor: COLORS.cautionTint,
-    borderWidth: 1,
-    borderColor: COLORS.caution,
-    borderRadius: RADIUS.button,
-    padding: 10,
+    minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, padding: 10,
+    backgroundColor: COLORS.cautionTint, borderColor: COLORS.caution, borderWidth: 1, borderRadius: RADIUS.button,
   },
-  restDetails: { flex: 1, minWidth: 0 },
-  restTitle: { color: COLORS.caution, fontSize: 14, lineHeight: 20, fontWeight: "700" },
-  restShortcutText: { ...TABULAR_NUMS, color: COLORS.textSecondary, fontSize: 14, lineHeight: 20 },
+  restShortcutText: { ...TABULAR_NUMS, ...TYPOGRAPHY.body, color: COLORS.caution, flex: 1 },
 });

@@ -57,10 +57,19 @@
     const errorHtml = (what, retry) => `<div class="ds-state ds-state--error" role="alert"><span aria-hidden="true">⚠</span><p>Không tải được ${esc(what)}. Kiểm tra kết nối rồi thử lại.</p><button class="ds-btn ds-btn--sm" type="button" data-retry="${retry}">Thử lại</button></div>`;
     const rowWrap = (inner) => `<tr><td colspan="6">${inner}</td></tr>`;
 
-    async function fetchJson(url, opts) {
-        const res = await fetch(url, opts);
-        if (!res.ok) { const e = new Error("HTTP " + res.status); e.res = res; throw e; }
-        return res.json();
+    async function fetchJson(url, opts = {}, timeoutMs = 10000) {
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        try {
+            const res = await fetch(url, {
+                ...opts,
+                ...(controller ? { signal: controller.signal } : {}),
+            });
+            if (!res.ok) { const e = new Error("HTTP " + res.status); e.res = res; throw e; }
+            return await res.json();
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
     }
 
     const loaded = {}; // đã có dữ liệu hợp lệ chưa → giữ dữ liệu cũ khi một lần làm mới lỗi
@@ -77,35 +86,69 @@
 
     // ---- Tải dữ liệu
     let refreshing = false;
+    let refreshPending = false;
+    let pollTimer;
+    let alertTimer;
+
+    function requestRefresh() {
+        if (document.hidden) return;
+        clearTimeout(alertTimer);
+        if (refreshing) refreshPending = true;
+        else loadDashboard();
+    }
+
+    function syncPolling() {
+        clearInterval(pollTimer);
+        clearTimeout(alertTimer);
+        refreshPending = false;
+        if (document.hidden) return;
+        requestRefresh();
+        pollTimer = setInterval(loadDashboard, 5000);
+    }
+
+    function scheduleAlertRefresh() {
+        if (document.hidden) return;
+        clearTimeout(alertTimer);
+        alertTimer = setTimeout(requestRefresh, 350);
+    }
+
     async function loadDashboard() {
-        if (refreshing) return;
+        if (refreshing || document.hidden) return;
+        clearTimeout(alertTimer);
         refreshing = true;
-        const secondary = canMonitor && Promise.all([loadSnapshots(), loadDevices(), loadAlertLifecycle()]);
         try {
-            const json = await fetchJson("/api/admin/dashboard");
-            const data = json.data || {};
-            $("tong_tai_xe").innerText = num(data.tong_tai_xe);
-            $("tong_xe").innerText = num(data.tong_xe);
-            setMetric("xe_dang_hoat_dong", data.xe_dang_hoat_dong);
-            setMetric("canh_bao_hom_nay", data.canh_bao_hom_nay);
-            setMetric("bao_cao_chua_xu_ly", data.bao_cao_chua_xu_ly);
-            $("canh_bao_hom_nay").closest(".ds-stat").classList.toggle("is-hot", num(data.canh_bao_hom_nay) > 0);
-            renderLive(data.xe_live || []);
-            renderAlerts(data.canh_bao_moi || []);
-            renderReports(data.bao_cao_moi || []);
-            loaded.dash = true;
-            setSync("ok", "Cập nhật " + hhmmss());
-        } catch (error) {
-            console.error("Dashboard error:", error);
-            setSync("bad", "Mất đồng bộ");
-            if (!loaded.dash) {
-                $("xe_live").innerHTML = rowWrap(errorHtml("danh sách xe đang chạy", "dash"));
-                $("canh_bao_moi").innerHTML = errorHtml("cảnh báo AI", "dash");
-                $("bao_cao_moi").innerHTML = errorHtml("báo cáo tài xế", "dash");
+            const secondary = canMonitor && Promise.allSettled([loadSnapshots(), loadDevices(), loadAlertLifecycle()]);
+            try {
+                const json = await fetchJson("/api/admin/dashboard");
+                const data = json.data || {};
+                $("tong_tai_xe").innerText = num(data.tong_tai_xe);
+                $("tong_xe").innerText = num(data.tong_xe);
+                setMetric("xe_dang_hoat_dong", data.xe_dang_hoat_dong);
+                setMetric("canh_bao_hom_nay", data.canh_bao_hom_nay);
+                setMetric("bao_cao_chua_xu_ly", data.bao_cao_chua_xu_ly);
+                $("canh_bao_hom_nay").closest(".ds-stat").classList.toggle("is-hot", num(data.canh_bao_hom_nay) > 0);
+                renderLive(data.xe_live || []);
+                renderAlerts(data.canh_bao_moi || []);
+                renderReports(data.bao_cao_moi || []);
+                loaded.dash = true;
+                setSync("ok", "Cập nhật " + hhmmss());
+            } catch (error) {
+                console.error("Dashboard error:", error);
+                setSync("bad", "Mất đồng bộ");
+                if (!loaded.dash) {
+                    $("xe_live").innerHTML = rowWrap(errorHtml("danh sách xe đang chạy", "dash"));
+                    $("canh_bao_moi").innerHTML = errorHtml("cảnh báo AI", "dash");
+                    $("bao_cao_moi").innerHTML = errorHtml("báo cáo tài xế", "dash");
+                }
+            }
+            if (secondary) await secondary;
+        } finally {
+            refreshing = false;
+            if (refreshPending) {
+                refreshPending = false;
+                requestRefresh();
             }
         }
-        await secondary;
-        refreshing = false;
     }
 
     async function loadDevices() {
@@ -298,14 +341,14 @@
         button.disabled = false;
     });
 
-    loadDashboard();
-    setInterval(loadDashboard, 5000);
+    document.addEventListener("visibilitychange", syncPolling);
+    syncPolling();
 
     if (!canMonitor) return;
     try {
         const sse = new EventSource("/api/admin/events");
         sse.addEventListener("alert", (e) => {
-            try { showRealtimeAlertToast(JSON.parse(e.data)); loadDashboard(); }
+            try { showRealtimeAlertToast(JSON.parse(e.data)); scheduleAlertRefresh(); }
             catch (err) { console.error("Parse SSE alert error:", err); }
         });
         sse.onerror = () => console.warn("SSE mất kết nối, trình duyệt sẽ tự nối lại.");

@@ -63,7 +63,16 @@ def lay_danh_sach_su_kien_ai_v3(scope=None, tai_xe_id=None, trang_thai=None, lim
         return []
 
 
-def quan_ly_xac_minh_vi_pham(su_kien_id, ly_do_xac_minh, actor_id, actor_role):
+def _check_doi_xe_in_scope(scope, doi_xe_id):
+    if not scope:
+        return True
+    from core.ops_rules import co_quyen_trong_pham_vi
+    from database.mysql_service import lay_pham_vi_tu_doi_xe
+
+    return co_quyen_trong_pham_vi(scope, lay_pham_vi_tu_doi_xe(doi_xe_id))
+
+
+def quan_ly_xac_minh_vi_pham(su_kien_id, ly_do_xac_minh, actor_id, actor_role, scope=None):
     """
     VIO-01, VIO-02, VIO-03:
     Quan ly kiem tra bang chung va xac minh 1 su_kien_canh_bao thanh 1 ban ghi vi_pham doc lap.
@@ -80,6 +89,14 @@ def quan_ly_xac_minh_vi_pham(su_kien_id, ly_do_xac_minh, actor_id, actor_role):
             if not sk:
                 return None, 404, "Không tìm thấy sự kiện cảnh báo AI."
             sk = dict(sk)
+            if scope:
+                target_dx = sk.get("doi_xe_id")
+                if target_dx is None and sk.get("tai_xe_id"):
+                    cur.execute("SELECT doi_xe_id FROM tai_xe WHERE id = %s LIMIT 1", (sk["tai_xe_id"],))
+                    tx_row = cur.fetchone()
+                    target_dx = tx_row["doi_xe_id"] if tx_row else None
+                if not _check_doi_xe_in_scope(scope, target_dx):
+                    return None, 403, "Không có quyền xác minh sự kiện AI ngoài phạm vi quản lý."
 
             if sk.get("trang_thai") in ("CONFIRMED", "REJECTED", "CANH_BAO_SAI"):
                 return None, 409, f"Sự kiện AI #{su_kien_id} đã được xử lý ({sk.get('trang_thai')})."
@@ -174,7 +191,7 @@ def quan_ly_xac_minh_vi_pham(su_kien_id, ly_do_xac_minh, actor_id, actor_role):
         return None, 500, "Xác minh vi phạm thất bại."
 
 
-def quan_ly_bac_bo_su_kien_ai(su_kien_id, ly_do, actor_id, actor_role, trang_thai="REJECTED"):
+def quan_ly_bac_bo_su_kien_ai(su_kien_id, ly_do, actor_id, actor_role, trang_thai="REJECTED", scope=None):
     tt = (trang_thai or "REJECTED").strip().upper()
     if tt not in ("REJECTED", "NEED_MORE_INFO", "UNDER_REVIEW"):
         return False, 400, "Trạng thái xử lý không hợp lệ."
@@ -185,10 +202,18 @@ def quan_ly_bac_bo_su_kien_ai(su_kien_id, ly_do, actor_id, actor_role, trang_tha
 
     try:
         with db.transaction() as cur:
-            cur.execute("SELECT id, trang_thai FROM su_kien_canh_bao WHERE id = %s FOR UPDATE", (int(su_kien_id),))
+            cur.execute("SELECT id, trang_thai, doi_xe_id, tai_xe_id FROM su_kien_canh_bao WHERE id = %s FOR UPDATE", (int(su_kien_id),))
             sk = cur.fetchone()
             if not sk:
                 return False, 404, "Không tìm thấy sự kiện AI."
+            if scope:
+                target_dx = sk.get("doi_xe_id")
+                if target_dx is None and sk.get("tai_xe_id"):
+                    cur.execute("SELECT doi_xe_id FROM tai_xe WHERE id = %s LIMIT 1", (sk["tai_xe_id"],))
+                    tx_row = cur.fetchone()
+                    target_dx = tx_row["doi_xe_id"] if tx_row else None
+                if not _check_doi_xe_in_scope(scope, target_dx):
+                    return False, 403, "Không có quyền xử lý sự kiện AI ngoài phạm vi quản lý."
             if sk["trang_thai"] in ("CONFIRMED", "REJECTED", "CANH_BAO_SAI"):
                 return False, 409, f"Sự kiện AI đã ở trạng thái kết thúc ({sk['trang_thai']})."
 
@@ -448,7 +473,7 @@ def tai_xe_bo_sung_khieu_nai(khieu_nai_id, tai_xe_id, ghi_chu_bo_sung, minh_chun
         return False, 500, "Bổ sung khiếu nại thất bại."
 
 
-def quan_ly_xu_ly_khieu_nai(khieu_nai_id, quyet_dinh, ly_do_ket_luan=None, actor_id=None, actor_role="quan_ly"):
+def quan_ly_xu_ly_khieu_nai(khieu_nai_id, quyet_dinh, ly_do_ket_luan=None, actor_id=None, actor_role="quan_ly", scope=None):
     """
     APP-02:
     - ACCEPTED / REJECTED: bat buoc nhap ly do ket luan.
@@ -470,6 +495,12 @@ def quan_ly_xu_ly_khieu_nai(khieu_nai_id, quyet_dinh, ly_do_ket_luan=None, actor
             if not kn:
                 return False, 404, "Không tìm thấy khiếu nại."
             kn = dict(kn)
+            if scope:
+                cur.execute("SELECT doi_xe_id FROM tai_xe WHERE id = %s LIMIT 1", (kn.get("tai_xe_id"),))
+                tx_row = cur.fetchone()
+                target_dx = tx_row["doi_xe_id"] if tx_row else None
+                if not _check_doi_xe_in_scope(scope, target_dx):
+                    return False, 403, "Không có quyền xử lý khiếu nại ngoài phạm vi quản lý."
             old_status = kn["trang_thai"]
 
             if old_status == "CLOSED":
@@ -591,17 +622,28 @@ def lay_danh_sach_khieu_nai(scope=None, tai_xe_id=None, trang_thai=None, limit=1
         return []
 
 
-def lay_lich_su_khieu_nai(khieu_nai_id):
+def lay_lich_su_khieu_nai(khieu_nai_id, scope=None):
     try:
+        where_extra = "1=1"
+        params = [int(khieu_nai_id)]
+        if scope:
+            from database.org_service import build_scope_filter_sql
+
+            where_extra, scope_params = build_scope_filter_sql(scope, doi_xe_col="tx.doi_xe_id")
+            params.extend(scope_params)
+
         return db.fetch_all(
-            """
+            f"""
             SELECT ls.*, tk.ten_dang_nhap AS actor_name
             FROM lich_su_khieu_nai ls
+            INNER JOIN khieu_nai_vi_pham kn ON ls.khieu_nai_id = kn.id
+            LEFT JOIN tai_xe tx ON kn.tai_xe_id = tx.id
             LEFT JOIN tai_khoan tk ON ls.actor_id = tk.id
             WHERE ls.khieu_nai_id = %s
+              AND ({where_extra})
             ORDER BY ls.id ASC
             """,
-            (int(khieu_nai_id),),
+            tuple(params),
         )
     except Exception as e:
         print("Lay lich su khieu nai error:", e)

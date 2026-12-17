@@ -73,7 +73,8 @@ class OfflineOutbox:
                 """,
                 (eid, task_type, json.dumps(body, ensure_ascii=False)),
             )
-            # AI-04: Gioi han dung luong toi da de chong tran o dia (uu tien xoa DEAD_LETTER truoc, roi den ban ghi cu nhat)
+            # AI-04 + H5: Gioi han dung luong chong tran dia nhung uu tien bao ve canh bao (alert_event) PENDING:
+            # 0 = DEAD_LETTER -> 1 = log thuong (task_type != 'alert_event') -> 2 = alert_event cu nhat (chi khi tran cung)
             total = int(conn.execute("SELECT COUNT(*) FROM outbox_events").fetchone()[0])
             excess = total - self.max_rows
             if excess > 0:
@@ -82,7 +83,13 @@ class OfflineOutbox:
                     DELETE FROM outbox_events
                     WHERE id IN (
                         SELECT id FROM outbox_events
-                        ORDER BY CASE WHEN status = 'DEAD_LETTER' THEN 0 ELSE 1 END, id ASC
+                        ORDER BY
+                            CASE
+                                WHEN status = 'DEAD_LETTER' THEN 0
+                                WHEN task_type != 'alert_event' THEN 1
+                                ELSE 2
+                            END,
+                            id ASC
                         LIMIT ?
                     )
                     """,

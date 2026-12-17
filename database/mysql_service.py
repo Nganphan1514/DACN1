@@ -235,7 +235,8 @@ class DatabaseUnavailableError(RuntimeError):
 def kiem_tra_dang_nhap(ten_dang_nhap, mat_khau, raise_on_db_error=False):
     try:
         query = """
-        SELECT *
+        SELECT id, ten_dang_nhap, mat_khau, vai_tro, trang_thai,
+               cong_ty_id, chi_nhanh_id, doi_xe_id, token_version, ngay_tao
         FROM tai_khoan
         WHERE ten_dang_nhap=%s
         LIMIT 1
@@ -274,7 +275,8 @@ def kiem_tra_dang_nhap(ten_dang_nhap, mat_khau, raise_on_db_error=False):
 def lay_tai_xe_theo_tai_khoan_id(tai_khoan_id):
     try:
         query = """
-        SELECT *
+        SELECT id, tai_khoan_id, ho_ten, so_dien_thoai, so_gplx,
+               dia_chi, avatar, trang_thai, doi_xe_id, ngay_tao
         FROM tai_xe
         WHERE tai_khoan_id=%s
         LIMIT 1
@@ -290,7 +292,8 @@ def lay_tai_khoan_theo_id(tai_khoan_id):
     try:
 
         query = """
-        SELECT *
+        SELECT id, ten_dang_nhap, vai_tro, trang_thai,
+               cong_ty_id, chi_nhanh_id, doi_xe_id, token_version, ngay_tao
         FROM tai_khoan
         WHERE id=%s
         """
@@ -316,9 +319,12 @@ def tao_tai_xe_va_tai_khoan(
     dia_chi=None,
     trang_thai="dang_lam",
     quan_ly_id=1,
+    doi_xe_id=None,
+    scope=None,
 ):
     """
-    Admin tạo tài khoản đăng nhập và hồ sơ tài xế.
+    H4: Tao tai khoan + ho so tai xe trong CUNG MOT GIAO DICH (tranh tai khoan mo coi)
+    va luu doi_xe_id/chi_nhanh_id/cong_ty_id theo pham vi nguoi tao.
     """
 
     try:
@@ -326,6 +332,17 @@ def tao_tai_xe_va_tai_khoan(
         mat_khau = (mat_khau or "").strip()
         ho_ten = (ho_ten or "").strip()
         trang_thai = (trang_thai or "dang_lam").strip()
+        target_doi_xe_id = chuyen_int_hoac_none(doi_xe_id)
+
+        if target_doi_xe_id is None and isinstance(scope, dict) and scope.get("doi_xe_id") is not None:
+            target_doi_xe_id = int(scope["doi_xe_id"])
+
+        if scope and target_doi_xe_id is not None:
+            from core.ops_rules import co_quyen_trong_pham_vi
+
+            if not co_quyen_trong_pham_vi(scope, lay_pham_vi_tu_doi_xe(target_doi_xe_id)):
+                print("Khong co quyen tao tai xe cho doi xe ngoai pham vi")
+                return None
 
         if not ten_dang_nhap:
             print("Ten dang nhap khong duoc de trong")
@@ -373,59 +390,83 @@ def tao_tai_xe_va_tai_khoan(
                 return None
 
         mat_khau_hash = hash_password(mat_khau)
+        org_scope = lay_pham_vi_tu_doi_xe(target_doi_xe_id) if target_doi_xe_id is not None else {
+            "doi_xe_id": None,
+            "chi_nhanh_id": scope.get("chi_nhanh_id") if isinstance(scope, dict) else None,
+            "cong_ty_id": scope.get("cong_ty_id") if isinstance(scope, dict) else None,
+        }
 
-        tai_khoan = db.execute(
-            """
-            INSERT INTO tai_khoan
-            (
-                ten_dang_nhap,
-                mat_khau,
-                vai_tro,
-                trang_thai
+        with db.transaction() as cur:
+            cur.execute(
+                """
+                INSERT INTO tai_khoan
+                (
+                    ten_dang_nhap,
+                    mat_khau,
+                    vai_tro,
+                    trang_thai,
+                    cong_ty_id,
+                    chi_nhanh_id,
+                    doi_xe_id
+                )
+                VALUES
+                (%s, %s, 'tai_xe', 'hoat_dong', %s, %s, %s)
+                RETURNING id
+                """,
+                (
+                    ten_dang_nhap,
+                    mat_khau_hash,
+                    org_scope.get("cong_ty_id"),
+                    org_scope.get("chi_nhanh_id"),
+                    org_scope.get("doi_xe_id"),
+                ),
             )
-            VALUES
-            (%s,%s,'tai_xe','hoat_dong')
-            """,
-            (
-                ten_dang_nhap,
-                mat_khau_hash,
-            )
-        )
+            tk_row = cur.fetchone()
+            new_tk_id = tk_row["id"] if tk_row else None
+            if not new_tk_id:
+                raise RuntimeError("Khong tao duoc ban ghi tai_khoan")
 
-        tai_xe = db.execute(
-            """
-            INSERT INTO tai_xe
-            (
-                tai_khoan_id,
-                ho_ten,
-                so_dien_thoai,
-                so_gplx,
-                dia_chi,
-                trang_thai
+            cur.execute(
+                """
+                INSERT INTO tai_xe
+                (
+                    tai_khoan_id,
+                    ho_ten,
+                    so_dien_thoai,
+                    so_gplx,
+                    dia_chi,
+                    trang_thai,
+                    doi_xe_id
+                )
+                VALUES
+                (%s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
+                """,
+                (
+                    new_tk_id,
+                    ho_ten,
+                    so_dien_thoai,
+                    so_gplx,
+                    dia_chi,
+                    trang_thai,
+                    org_scope.get("doi_xe_id"),
+                ),
             )
-            VALUES
-            (%s,%s,%s,%s,%s,%s)
-            """,
-            (
-                tai_khoan.lastrowid,
-                ho_ten,
-                so_dien_thoai,
-                so_gplx,
-                dia_chi,
-                trang_thai,
-            )
-        )
+            tx_row = cur.fetchone()
+            new_tx_id = tx_row["id"] if tx_row else None
+            if not new_tx_id:
+                raise RuntimeError("Khong tao duoc ban ghi tai_xe")
 
         ghi_lich_su_thao_tac(
             nguoi_thuc_hien_id=quan_ly_id,
             vai_tro="quan_ly",
             hanh_dong="THEM_TAI_XE",
             bang_du_lieu="tai_xe",
-            doi_tuong_id=tai_xe.lastrowid,
+            doi_tuong_id=new_tx_id,
             ghi_chu=f"Thêm tài xế {ho_ten}"
         )
 
-        return tai_xe.lastrowid
+        return new_tx_id
 
     except Exception as e:
         print("Tao tai xe error:", e)
@@ -435,7 +476,8 @@ def lay_tai_xe_theo_id(tai_xe_id):
     try:
 
         query = """
-        SELECT *
+        SELECT id, tai_khoan_id, ho_ten, so_dien_thoai, so_gplx,
+               dia_chi, avatar, trang_thai, doi_xe_id, ngay_tao
         FROM tai_xe
         WHERE id=%s
         """
@@ -449,17 +491,28 @@ def lay_tai_xe_theo_id(tai_xe_id):
         return None
 
 
-def lay_danh_sach_tai_xe():
+def _build_org_scope_clause(scope, doi_xe_col="doi_xe_id"):
+    """Helper dung chung bo loc pham vi to chuc (C1, C2, C3, H1)."""
+    if not scope:
+        return "1=1", []
+    from database.org_service import build_scope_filter_sql
+
+    return build_scope_filter_sql(scope, doi_xe_col=doi_xe_col)
+
+
+def lay_danh_sach_tai_xe(scope=None):
 
     try:
-
-        query = """
-        SELECT *
+        where_sql, params = _build_org_scope_clause(scope, doi_xe_col="doi_xe_id")
+        query = f"""
+        SELECT id, tai_khoan_id, ho_ten, so_dien_thoai, so_gplx,
+               dia_chi, avatar, trang_thai, doi_xe_id, ngay_tao
         FROM tai_xe
+        WHERE {where_sql}
         ORDER BY id DESC
         """
 
-        return db.fetch_all(query)
+        return db.fetch_all(query, tuple(params))
 
     except Exception as e:
 
@@ -515,15 +568,28 @@ def tao_xe(
     ghi_chu=None,
     tai_xe_mac_dinh_id=None,
     quan_ly_id=1,
+    doi_xe_id=None,
+    scope=None,
 ):
     """
-    Admin thêm xe mới và có thể phân công tài xế phụ trách ngay.
+    H4: Admin them xe moi, gan doi_xe_id va kiem tra tai xe phu trach trong pham vi.
     """
 
     try:
         bien_so = (bien_so or "").strip()
         trang_thai = (trang_thai or "hoat_dong").strip()
         tai_xe_mac_dinh_id = chuyen_int_hoac_none(tai_xe_mac_dinh_id)
+        target_doi_xe_id = chuyen_int_hoac_none(doi_xe_id)
+
+        if target_doi_xe_id is None and isinstance(scope, dict) and scope.get("doi_xe_id") is not None:
+            target_doi_xe_id = int(scope["doi_xe_id"])
+
+        if scope and target_doi_xe_id is not None:
+            from core.ops_rules import co_quyen_trong_pham_vi
+
+            if not co_quyen_trong_pham_vi(scope, lay_pham_vi_tu_doi_xe(target_doi_xe_id)):
+                print("Khong co quyen tao xe cho doi xe ngoai pham vi")
+                return None
 
         if not bien_so:
             print("Bien so khong duoc de trong")
@@ -548,18 +614,19 @@ def tao_xe(
             return None
 
         if tai_xe_mac_dinh_id is not None:
+            tx_scope_sql, tx_scope_params = _build_org_scope_clause(scope, doi_xe_col="doi_xe_id")
             tai_xe = db.fetch_one(
-                """
-                SELECT id
+                f"""
+                SELECT id, doi_xe_id
                 FROM tai_xe
-                WHERE id=%s
+                WHERE id=%s AND ({tx_scope_sql})
                 LIMIT 1
                 """,
-                (tai_xe_mac_dinh_id,)
+                tuple([tai_xe_mac_dinh_id] + tx_scope_params),
             )
 
             if not tai_xe:
-                print("Tai xe phu trach khong ton tai")
+                print("Tai xe phu trach khong ton tai hoac ngoai pham vi")
                 return None
 
         xe = db.execute(
@@ -571,10 +638,12 @@ def tao_xe(
                 loai_xe,
                 trang_thai,
                 ghi_chu,
-                tai_xe_mac_dinh_id
+                tai_xe_mac_dinh_id,
+                doi_xe_id
             )
             VALUES
-            (%s,%s,%s,%s,%s,%s)
+            (%s,%s,%s,%s,%s,%s,%s)
+            RETURNING id
             """,
             (
                 bien_so,
@@ -583,6 +652,7 @@ def tao_xe(
                 trang_thai,
                 ghi_chu,
                 tai_xe_mac_dinh_id,
+                target_doi_xe_id,
             )
         )
 
@@ -612,7 +682,8 @@ def lay_xe_theo_id(xe_id):
     try:
 
         query = """
-        SELECT *
+        SELECT id, bien_so, model, loai_xe, trang_thai, ghi_chu,
+               tai_xe_mac_dinh_id, doi_xe_id, ngay_tao
         FROM xe
         WHERE id=%s
         """
@@ -631,7 +702,8 @@ def lay_xe_theo_tai_xe(tai_xe_id):
     try:
 
         query = """
-        SELECT *
+        SELECT id, bien_so, model, loai_xe, trang_thai, ghi_chu,
+               tai_xe_mac_dinh_id, doi_xe_id, ngay_tao
         FROM xe
         WHERE tai_xe_mac_dinh_id=%s
         LIMIT 1
@@ -651,7 +723,8 @@ def lay_danh_sach_xe():
     try:
 
         query = """
-        SELECT *
+        SELECT id, bien_so, model, loai_xe, trang_thai, ghi_chu,
+               tai_xe_mac_dinh_id, doi_xe_id, ngay_tao
         FROM xe
         ORDER BY id DESC
         """
@@ -922,7 +995,7 @@ def lay_detection_logs(limit=100):
     try:
 
         query = """
-        SELECT *
+        SELECT id, tai_xe_id, xe_id, lich_chay_id, ear, mar, risk_score, trang_thai, thoi_gian
         FROM nhat_ky_phat_hien
         ORDER BY id DESC
         LIMIT %s
@@ -981,13 +1054,13 @@ def luu_anh_canh_bao(
         return False
 
 
-def lay_anh_canh_bao(limit=50):
+def lay_anh_canh_bao(limit=50, scope=None):
 
     try:
-
-        query = """
+        where_sql, params = _build_org_scope_clause(scope, doi_xe_col="t.doi_xe_id")
+        query = f"""
         SELECT
-            a.*,
+            a.id, a.tai_xe_id, a.xe_id, a.lich_chay_id, a.duong_dan_anh, a.thoi_gian,
             t.ho_ten,
             x.bien_so
         FROM anh_canh_bao a
@@ -995,11 +1068,12 @@ def lay_anh_canh_bao(limit=50):
         ON a.tai_xe_id=t.id
         LEFT JOIN xe x
         ON a.xe_id=x.id
+        WHERE {where_sql}
         ORDER BY a.id DESC
         LIMIT %s
         """
 
-        return db.fetch_all(query, (max(1, int(limit)),))
+        return db.fetch_all(query, tuple(params + [max(1, int(limit))]))
 
     except Exception as e:
 
@@ -1039,22 +1113,23 @@ def luu_nguoi_la(xe_id, duong_dan_anh=None, ghi_chu=None):
         return False
 
 
-def lay_nguoi_la(limit=100):
+def lay_nguoi_la(limit=100, scope=None):
 
     try:
-
-        query = """
+        where_sql, params = _build_org_scope_clause(scope, doi_xe_col="x.doi_xe_id")
+        query = f"""
         SELECT
-            n.*,
+            n.id, n.xe_id, n.duong_dan_anh, n.ghi_chu, n.thoi_gian,
             x.bien_so
         FROM nguoi_la n
         LEFT JOIN xe x
         ON n.xe_id=x.id
+        WHERE {where_sql}
         ORDER BY n.id DESC
         LIMIT %s
         """
 
-        return db.fetch_all(query, (max(1, int(limit)),))
+        return db.fetch_all(query, tuple(params + [max(1, int(limit))]))
 
     except Exception as e:
 
@@ -1104,7 +1179,7 @@ def lay_ghi_chu(tai_xe_id):
     try:
 
         query = """
-        SELECT *
+        SELECT id, tai_xe_id, quan_ly_id, noi_dung, da_doc, thoi_gian
         FROM ghi_chu
         WHERE tai_xe_id=%s
         ORDER BY id DESC
@@ -1119,7 +1194,7 @@ def lay_ghi_chu(tai_xe_id):
         return []
 
 
-def danh_dau_da_doc(ghi_chu_id, tai_xe_id=None):
+def danh_dau_da_doc(ghi_chu_id, tai_xe_id=None, scope=None):
 
     try:
 
@@ -1128,17 +1203,35 @@ def danh_dau_da_doc(ghi_chu_id, tai_xe_id=None):
             UPDATE ghi_chu
             SET da_doc=TRUE
             WHERE id=%s AND tai_xe_id=%s
+            RETURNING id
             """
-            db.execute(query, (ghi_chu_id, int(tai_xe_id)))
-        else:
-            query = """
-            UPDATE ghi_chu
-            SET da_doc=TRUE
-            WHERE id=%s
-            """
-            db.execute(query, (ghi_chu_id,))
+            res = db.execute(query, (ghi_chu_id, int(tai_xe_id)))
+            return bool(res.lastrowid)
 
-        return True
+        if scope:
+            scope_sql, scope_params = _build_org_scope_clause(scope, doi_xe_col="tx.doi_xe_id")
+            query = f"""
+            UPDATE ghi_chu gc
+            SET da_doc=TRUE
+            WHERE gc.id=%s
+              AND EXISTS (
+                  SELECT 1 FROM tai_xe tx
+                  WHERE tx.id = gc.tai_xe_id
+                    AND ({scope_sql})
+              )
+            RETURNING gc.id
+            """
+            res = db.execute(query, tuple([ghi_chu_id] + scope_params))
+            return bool(res.lastrowid)
+
+        query = """
+        UPDATE ghi_chu
+        SET da_doc=TRUE
+        WHERE id=%s
+        RETURNING id
+        """
+        res = db.execute(query, (ghi_chu_id,))
+        return bool(res.lastrowid)
 
     except Exception as e:
 
@@ -1282,7 +1375,7 @@ def lay_xe_dang_hoat_dong():
 
         LEFT JOIN
         (
-            SELECT *
+            SELECT nk.id, nk.tai_xe_id, nk.risk_score, nk.trang_thai
             FROM nhat_ky_phat_hien nk
             WHERE nk.id IN (
                 SELECT MAX(id)
@@ -1767,7 +1860,7 @@ def lay_du_lieu_khuon_mat():
     try:
 
         sql = """
-        SELECT *
+        SELECT id, tai_xe_id, vector_khuon_mat, do_tin_cay, trang_thai, mo_ta, ngay_tao
         FROM du_lieu_khuon_mat
         WHERE trang_thai=
         'hoat_dong'
@@ -1873,11 +1966,22 @@ def lay_bao_cao_su_co_tai_xe(tai_xe_id):
         return []
 
 
-def lay_tat_ca_bao_cao_su_co():
+TRANG_THAI_BAO_CAO_HOP_LE = {"CHO_XU_LY", "DANG_XU_LY", "DA_XU_LY", "TU_CHOI"}
+
+
+def lay_tat_ca_bao_cao_su_co(scope=None, limit=200, before_id=None):
     try:
-        sql = """
+        where_sql, params = _build_org_scope_clause(scope, doi_xe_col="tx.doi_xe_id")
+        cursor_clause = ""
+        if before_id is not None:
+            cursor_clause = " AND bc.id < %s"
+            params.append(int(before_id))
+
+        sql = f"""
         SELECT
-            bc.*,
+            bc.id, bc.tai_xe_id, bc.xe_id, bc.lich_chay_id, bc.tieu_de,
+            bc.loai_su_co, bc.noi_dung, bc.hinh_anh, bc.trang_thai,
+            bc.phan_hoi_quan_ly, bc.thoi_gian,
             tx.ho_ten,
             x.bien_so,
             lc.tuyen_duong
@@ -1885,10 +1989,12 @@ def lay_tat_ca_bao_cao_su_co():
         LEFT JOIN tai_xe tx ON bc.tai_xe_id = tx.id
         LEFT JOIN xe x ON bc.xe_id = x.id
         LEFT JOIN lich_chay lc ON bc.lich_chay_id = lc.id
+        WHERE ({where_sql}){cursor_clause}
         ORDER BY bc.id DESC
+        LIMIT %s
         """
 
-        return db.fetch_all(sql)
+        return db.fetch_all(sql, tuple(params + [max(1, min(200, int(limit)))]))
 
     except Exception as e:
         print("Lay tat ca bao cao error:", e)
@@ -1898,24 +2004,42 @@ def lay_tat_ca_bao_cao_su_co():
 def cap_nhat_trang_thai_bao_cao(
     bao_cao_id,
     trang_thai,
-    phan_hoi_quan_ly=None
+    phan_hoi_quan_ly=None,
+    scope=None,
 ):
     try:
-        sql = """
-        UPDATE bao_cao_su_co
-        SET
-            trang_thai = %s,
-            phan_hoi_quan_ly = %s
-        WHERE id = %s
-        """
+        if not isinstance(trang_thai, str) or trang_thai.strip() not in TRANG_THAI_BAO_CAO_HOP_LE:
+            return False
+        trang_thai_clean = trang_thai.strip()
 
-        db.execute(sql, (
-            trang_thai,
-            phan_hoi_quan_ly,
-            bao_cao_id
-        ))
+        if scope:
+            scope_sql, scope_params = _build_org_scope_clause(scope, doi_xe_col="tx.doi_xe_id")
+            sql = f"""
+            UPDATE bao_cao_su_co bc
+            SET
+                trang_thai = %s,
+                phan_hoi_quan_ly = %s
+            WHERE bc.id = %s
+              AND EXISTS (
+                  SELECT 1 FROM tai_xe tx
+                  WHERE tx.id = bc.tai_xe_id
+                    AND ({scope_sql})
+              )
+            RETURNING bc.id
+            """
+            res = db.execute(sql, tuple([trang_thai_clean, phan_hoi_quan_ly, bao_cao_id] + scope_params))
+        else:
+            sql = """
+            UPDATE bao_cao_su_co
+            SET
+                trang_thai = %s,
+                phan_hoi_quan_ly = %s
+            WHERE id = %s
+            RETURNING id
+            """
+            res = db.execute(sql, (trang_thai_clean, phan_hoi_quan_ly, bao_cao_id))
 
-        return True
+        return bool(res.lastrowid)
 
     except Exception as e:
         print("Cap nhat bao cao error:", e)
@@ -1969,38 +2093,50 @@ def lay_lich_su_chay_tai_xe(tai_xe_id):
 
 # ADMIN DASHBOARD
 
-def lay_admin_dashboard():
+def lay_admin_dashboard(scope=None):
     try:
-        tong_tai_xe = db.fetch_one("""
+        tx_where, tx_params = _build_org_scope_clause(scope, doi_xe_col="doi_xe_id")
+        xe_where, xe_params = _build_org_scope_clause(scope, doi_xe_col="doi_xe_id")
+        join_tx_where, join_tx_params = _build_org_scope_clause(scope, doi_xe_col="tx.doi_xe_id")
+
+        tong_tai_xe = db.fetch_one(f"""
             SELECT COUNT(*) AS tong
             FROM tai_xe
-        """)
+            WHERE {tx_where}
+        """, tuple(tx_params))
 
-        tong_xe = db.fetch_one("""
+        tong_xe = db.fetch_one(f"""
             SELECT COUNT(*) AS tong
             FROM xe
-        """)
+            WHERE {xe_where}
+        """, tuple(xe_params))
 
-        xe_dang_hoat_dong = db.fetch_one("""
+        xe_dang_hoat_dong = db.fetch_one(f"""
             SELECT COUNT(*) AS tong
-            FROM phien_lai_xe
-            WHERE trang_thai != 'DA_KET_THUC'
-        """)
+            FROM phien_lai_xe p
+            LEFT JOIN tai_xe tx ON p.tai_xe_id = tx.id
+            WHERE p.trang_thai != 'DA_KET_THUC'
+              AND ({join_tx_where})
+        """, tuple(join_tx_params))
 
-        canh_bao_hom_nay = db.fetch_one("""
+        canh_bao_hom_nay = db.fetch_one(f"""
             SELECT COUNT(*) AS tong
-            FROM nhat_ky_phat_hien
-            WHERE thoi_gian::date = CURRENT_DATE
-            AND trang_thai IN ('MET MOI', 'BUON NGU')
-        """)
+            FROM nhat_ky_phat_hien nk
+            LEFT JOIN tai_xe tx ON nk.tai_xe_id = tx.id
+            WHERE nk.thoi_gian::date = CURRENT_DATE
+              AND nk.trang_thai IN ('MET MOI', 'BUON NGU')
+              AND ({join_tx_where})
+        """, tuple(join_tx_params))
 
-        bao_cao_chua_xu_ly = db.fetch_one("""
+        bao_cao_chua_xu_ly = db.fetch_one(f"""
             SELECT COUNT(*) AS tong
-            FROM bao_cao_su_co
-            WHERE trang_thai = 'CHO_XU_LY'
-        """)
+            FROM bao_cao_su_co bc
+            LEFT JOIN tai_xe tx ON bc.tai_xe_id = tx.id
+            WHERE bc.trang_thai = 'CHO_XU_LY'
+              AND ({join_tx_where})
+        """, tuple(join_tx_params))
 
-        xe_live = db.fetch_all("""
+        xe_live = db.fetch_all(f"""
             SELECT
                 p.id AS phien_id,
                 p.trang_thai AS trang_thai_phien,
@@ -2014,7 +2150,7 @@ def lay_admin_dashboard():
             LEFT JOIN tai_xe tx ON p.tai_xe_id = tx.id
             LEFT JOIN xe x ON p.xe_id = x.id
             LEFT JOIN (
-                SELECT n1.*
+                SELECT n1.id, n1.tai_xe_id, n1.trang_thai, n1.risk_score, n1.thoi_gian
                 FROM nhat_ky_phat_hien n1
                 INNER JOIN (
                     SELECT tai_xe_id, MAX(id) AS max_id
@@ -2023,34 +2159,39 @@ def lay_admin_dashboard():
                 ) n2 ON n1.id = n2.max_id
             ) nk ON nk.tai_xe_id = p.tai_xe_id
             WHERE p.trang_thai != 'DA_KET_THUC'
+              AND ({join_tx_where})
             ORDER BY p.id DESC
             LIMIT 10
-        """)
+        """, tuple(join_tx_params))
 
-        canh_bao_moi = db.fetch_all("""
+        canh_bao_moi = db.fetch_all(f"""
             SELECT
-                nk.*,
+                nk.id, nk.tai_xe_id, nk.xe_id, nk.ear, nk.mar, nk.risk_score,
+                nk.trang_thai, nk.thoi_gian,
                 tx.ho_ten,
                 x.bien_so
             FROM nhat_ky_phat_hien nk
             LEFT JOIN tai_xe tx ON nk.tai_xe_id = tx.id
             LEFT JOIN xe x ON nk.xe_id = x.id
             WHERE nk.trang_thai IN ('MET MOI', 'BUON NGU')
+              AND ({join_tx_where})
             ORDER BY nk.id DESC
             LIMIT 10
-        """)
+        """, tuple(join_tx_params))
 
-        bao_cao_moi = db.fetch_all("""
+        bao_cao_moi = db.fetch_all(f"""
             SELECT
-                bc.*,
+                bc.id, bc.tai_xe_id, bc.xe_id, bc.tieu_de, bc.loai_su_co,
+                bc.trang_thai, bc.thoi_gian,
                 tx.ho_ten,
                 x.bien_so
             FROM bao_cao_su_co bc
             LEFT JOIN tai_xe tx ON bc.tai_xe_id = tx.id
             LEFT JOIN xe x ON bc.xe_id = x.id
+            WHERE ({join_tx_where})
             ORDER BY bc.id DESC
             LIMIT 10
-        """)
+        """, tuple(join_tx_params))
 
         return {
             "tong_tai_xe": tong_tai_xe["tong"] if tong_tai_xe else 0,
@@ -2085,7 +2226,8 @@ def cap_nhat_tai_xe_va_thong_bao(
     so_gplx,
     dia_chi,
     trang_thai,
-    quan_ly_id=1
+    quan_ly_id=1,
+    scope=None,
 ):
     try:
         ho_ten = (ho_ten or "").strip()
@@ -2099,39 +2241,38 @@ def cap_nhat_tai_xe_va_thong_bao(
             print("Trang thai tai xe khong hop le:", trang_thai)
             return False
 
-        tai_xe = db.fetch_one(
-            """
-            SELECT id
-            FROM tai_xe
-            WHERE id=%s
-            LIMIT 1
-            """,
-            (tai_xe_id,)
-        )
+        # H2: Khong ghi de so_gplx neu client gui rong hoac chuoi da che (co dau '*')
+        clean_gplx = None
+        if isinstance(so_gplx, str) and so_gplx.strip() and "*" not in so_gplx:
+            clean_gplx = so_gplx.strip()
 
-        if not tai_xe:
-            print("Khong tim thay tai xe")
-            return False
-
-        sql = """
+        scope_sql, scope_params = _build_org_scope_clause(scope, doi_xe_col="doi_xe_id")
+        sql = f"""
         UPDATE tai_xe
         SET
             ho_ten=%s,
             so_dien_thoai=%s,
-            so_gplx=%s,
+            so_gplx=COALESCE(%s, so_gplx),
             dia_chi=%s,
             trang_thai=%s
         WHERE id=%s
+          AND ({scope_sql})
+        RETURNING id
         """
 
-        db.execute(sql, (
-            ho_ten,
-            so_dien_thoai,
-            so_gplx,
-            dia_chi,
-            trang_thai,
-            tai_xe_id
-        ))
+        res = db.execute(
+            sql,
+            tuple([
+                ho_ten,
+                so_dien_thoai,
+                clean_gplx,
+                dia_chi,
+                trang_thai,
+                tai_xe_id,
+            ] + scope_params),
+        )
+        if not res.lastrowid:
+            return False
 
         them_ghi_chu(
             tai_xe_id=tai_xe_id,
@@ -2165,9 +2306,10 @@ def cap_nhat_xe(
     ghi_chu=None,
     tai_xe_mac_dinh_id=None,
     quan_ly_id=1,
+    scope=None,
 ):
     """
-    Admin sửa thông tin xe và thay đổi tài xế phụ trách xe.
+    C2: Admin sua thong tin xe va tai xe phu trach trong dung pham vi to chuc (scope).
     """
 
     try:
@@ -2183,18 +2325,19 @@ def cap_nhat_xe(
             print("Trang thai xe khong hop le:", trang_thai)
             return False
 
+        scope_sql, scope_params = _build_org_scope_clause(scope, doi_xe_col="doi_xe_id")
         xe_cu = db.fetch_one(
-            """
-            SELECT *
+            f"""
+            SELECT id, bien_so, model, loai_xe, trang_thai, ghi_chu, tai_xe_mac_dinh_id, doi_xe_id
             FROM xe
-            WHERE id=%s
+            WHERE id=%s AND ({scope_sql})
             LIMIT 1
             """,
-            (xe_id,)
+            tuple([xe_id] + scope_params),
         )
 
         if not xe_cu:
-            print("Khong tim thay xe")
+            print("Khong tim thay xe hoac xe ngoai pham vi quan ly")
             return False
 
         xe_trung_bien_so = db.fetch_one(
@@ -2217,21 +2360,21 @@ def cap_nhat_xe(
 
         if tai_xe_mac_dinh_id is not None:
             tai_xe = db.fetch_one(
-                """
+                f"""
                 SELECT id
                 FROM tai_xe
-                WHERE id=%s
+                WHERE id=%s AND ({scope_sql})
                 LIMIT 1
                 """,
-                (tai_xe_mac_dinh_id,)
+                tuple([tai_xe_mac_dinh_id] + scope_params),
             )
 
             if not tai_xe:
-                print("Tai xe phu trach khong ton tai")
+                print("Tai xe phu trach khong ton tai hoac ngoai pham vi quan ly")
                 return False
 
-        db.execute(
-            """
+        res = db.execute(
+            f"""
             UPDATE xe
             SET
                 bien_so=%s,
@@ -2240,9 +2383,10 @@ def cap_nhat_xe(
                 trang_thai=%s,
                 ghi_chu=%s,
                 tai_xe_mac_dinh_id=%s
-            WHERE id=%s
+            WHERE id=%s AND ({scope_sql})
+            RETURNING id
             """,
-            (
+            tuple([
                 bien_so,
                 model,
                 loai_xe,
@@ -2250,8 +2394,10 @@ def cap_nhat_xe(
                 ghi_chu,
                 tai_xe_mac_dinh_id,
                 xe_id,
-            )
+            ] + scope_params),
         )
+        if not res.lastrowid:
+            return False
 
         ghi_lich_su_thao_tac(
             nguoi_thuc_hien_id=quan_ly_id,
@@ -2285,18 +2431,21 @@ def cap_nhat_xe(
         print("Cap nhat xe error:", e)
         return False
 
-def lay_danh_sach_xe_admin():
+def lay_danh_sach_xe_admin(scope=None):
     try:
-        sql = """
+        where_sql, params = _build_org_scope_clause(scope, doi_xe_col="x.doi_xe_id")
+        sql = f"""
         SELECT
-            x.*,
+            x.id, x.bien_so, x.model, x.loai_xe, x.trang_thai,
+            x.ghi_chu, x.tai_xe_mac_dinh_id, x.doi_xe_id, x.ngay_tao,
             tx.ho_ten AS ten_tai_xe_mac_dinh
         FROM xe x
         LEFT JOIN tai_xe tx ON x.tai_xe_mac_dinh_id = tx.id
+        WHERE ({where_sql})
         ORDER BY x.id DESC
         """
 
-        return db.fetch_all(sql)
+        return db.fetch_all(sql, tuple(params))
 
     except Exception as e:
         print("Lay danh sach xe admin error:", e)
@@ -2505,7 +2654,8 @@ def cap_nhat_lich_chay(
 
         lich_cu = db.fetch_one(
             """
-            SELECT *
+            SELECT id, tai_xe_id, xe_id, doi_xe_id, tuyen_duong,
+                   gio_bat_dau, gio_ket_thuc, trang_thai, ghi_chu
             FROM lich_chay
             WHERE id=%s
             LIMIT 1
@@ -2626,7 +2776,8 @@ def xoa_lich_chay(lich_id, quan_ly_id=1):
     try:
         lich = db.fetch_one(
             """
-            SELECT *
+            SELECT id, tai_xe_id, xe_id, doi_xe_id, tuyen_duong,
+                   gio_bat_dau, gio_ket_thuc, trang_thai, ghi_chu
             FROM lich_chay
             WHERE id=%s
             LIMIT 1
@@ -2678,52 +2829,67 @@ def xoa_lich_chay(lich_id, quan_ly_id=1):
     
 # ADMIN - ANALYTICS
 
-def lay_admin_analytics():
+def lay_admin_analytics(scope=None):
     try:
-        tong_canh_bao = db.fetch_one("""
-            SELECT COUNT(*) AS tong
-            FROM nhat_ky_phat_hien
-            WHERE trang_thai IN ('MET MOI', 'BUON NGU')
-        """)
+        where_sql, params = _build_org_scope_clause(scope, doi_xe_col="tx.doi_xe_id")
+        p_tuple = tuple(params)
 
-        tong_buon_ngu = db.fetch_one("""
+        tong_canh_bao = db.fetch_one(f"""
             SELECT COUNT(*) AS tong
-            FROM nhat_ky_phat_hien
-            WHERE trang_thai = 'BUON NGU'
-        """)
+            FROM nhat_ky_phat_hien nk
+            LEFT JOIN tai_xe tx ON nk.tai_xe_id = tx.id
+            WHERE nk.trang_thai IN ('MET MOI', 'BUON NGU')
+              AND ({where_sql})
+        """, p_tuple)
 
-        tong_met_moi = db.fetch_one("""
+        tong_buon_ngu = db.fetch_one(f"""
             SELECT COUNT(*) AS tong
-            FROM nhat_ky_phat_hien
-            WHERE trang_thai = 'MET MOI'
-        """)
+            FROM nhat_ky_phat_hien nk
+            LEFT JOIN tai_xe tx ON nk.tai_xe_id = tx.id
+            WHERE nk.trang_thai = 'BUON NGU'
+              AND ({where_sql})
+        """, p_tuple)
 
-        tong_bao_cao_su_co = db.fetch_one("""
+        tong_met_moi = db.fetch_one(f"""
             SELECT COUNT(*) AS tong
-            FROM bao_cao_su_co
-        """)
+            FROM nhat_ky_phat_hien nk
+            LEFT JOIN tai_xe tx ON nk.tai_xe_id = tx.id
+            WHERE nk.trang_thai = 'MET MOI'
+              AND ({where_sql})
+        """, p_tuple)
 
-        buon_ngu_theo_ngay = db.fetch_all("""
+        tong_bao_cao_su_co = db.fetch_one(f"""
+            SELECT COUNT(*) AS tong
+            FROM bao_cao_su_co bc
+            LEFT JOIN tai_xe tx ON bc.tai_xe_id = tx.id
+            WHERE ({where_sql})
+        """, p_tuple)
+
+        buon_ngu_theo_ngay = db.fetch_all(f"""
             SELECT
-                DATE(thoi_gian) AS ngay,
+                DATE(nk.thoi_gian) AS ngay,
                 COUNT(*) AS tong
-            FROM nhat_ky_phat_hien
-            WHERE trang_thai = 'BUON NGU'
-            GROUP BY DATE(thoi_gian)
+            FROM nhat_ky_phat_hien nk
+            LEFT JOIN tai_xe tx ON nk.tai_xe_id = tx.id
+            WHERE nk.trang_thai = 'BUON NGU'
+              AND ({where_sql})
+            GROUP BY DATE(nk.thoi_gian)
             ORDER BY ngay ASC
-        """)
+        """, p_tuple)
 
-        met_moi_theo_ngay = db.fetch_all("""
+        met_moi_theo_ngay = db.fetch_all(f"""
             SELECT
-                DATE(thoi_gian) AS ngay,
+                DATE(nk.thoi_gian) AS ngay,
                 COUNT(*) AS tong
-            FROM nhat_ky_phat_hien
-            WHERE trang_thai = 'MET MOI'
-            GROUP BY DATE(thoi_gian)
+            FROM nhat_ky_phat_hien nk
+            LEFT JOIN tai_xe tx ON nk.tai_xe_id = tx.id
+            WHERE nk.trang_thai = 'MET MOI'
+              AND ({where_sql})
+            GROUP BY DATE(nk.thoi_gian)
             ORDER BY ngay ASC
-        """)
+        """, p_tuple)
 
-        top_tai_xe = db.fetch_all("""
+        top_tai_xe = db.fetch_all(f"""
             SELECT
                 tx.id,
                 tx.ho_ten,
@@ -2733,19 +2899,22 @@ def lay_admin_analytics():
             FROM nhat_ky_phat_hien nk
             LEFT JOIN tai_xe tx ON nk.tai_xe_id = tx.id
             WHERE nk.trang_thai IN ('MET MOI', 'BUON NGU')
+              AND ({where_sql})
             GROUP BY nk.tai_xe_id, tx.id, tx.ho_ten
             ORDER BY tong_canh_bao DESC
             LIMIT 10
-        """)
+        """, p_tuple)
 
-        bao_cao_su_co_theo_loai = db.fetch_all("""
+        bao_cao_su_co_theo_loai = db.fetch_all(f"""
             SELECT
-                loai_su_co,
+                bc.loai_su_co,
                 COUNT(*) AS tong
-            FROM bao_cao_su_co
-            GROUP BY loai_su_co
+            FROM bao_cao_su_co bc
+            LEFT JOIN tai_xe tx ON bc.tai_xe_id = tx.id
+            WHERE ({where_sql})
+            GROUP BY bc.loai_su_co
             ORDER BY tong DESC
-        """)
+        """, p_tuple)
 
         return {
             "tong_canh_bao": tong_canh_bao["tong"] if tong_canh_bao else 0,
@@ -2876,7 +3045,101 @@ def xoa_expo_push_token(expo_push_token, tai_khoan_id=None):
         return False
 
 
+def lay_pham_vi_tai_xe(tai_xe_id):
+    """Tra ve pham vi to chuc (doi_xe_id, chi_nhanh_id, cong_ty_id) cua tai xe tu DB."""
+    if tai_xe_id is None:
+        return {"doi_xe_id": None, "chi_nhanh_id": None, "cong_ty_id": None}
+    try:
+        row = db.fetch_one(
+            """
+            SELECT tx.doi_xe_id, dx.chi_nhanh_id, cn.cong_ty_id
+            FROM tai_xe tx
+            LEFT JOIN doi_xe dx ON tx.doi_xe_id = dx.id
+            LEFT JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
+            WHERE tx.id = %s
+            LIMIT 1
+            """,
+            (int(tai_xe_id),),
+        )
+        if row:
+            return {
+                "doi_xe_id": row.get("doi_xe_id"),
+                "chi_nhanh_id": row.get("chi_nhanh_id"),
+                "cong_ty_id": row.get("cong_ty_id"),
+            }
+    except Exception:
+        pass
+    return {"doi_xe_id": None, "chi_nhanh_id": None, "cong_ty_id": None}
+
+
+def lay_pham_vi_anh_snapshot(filename):
+    """
+    C3: Tra pham vi to chuc cua anh snapshot (tu anh_canh_bao, su_kien_canh_bao hoac nguoi_la)
+    de kiem tra quyen truy cap cua nhom quan tri theo dung cong ty/chi nhanh/doi xe.
+    """
+    if not filename:
+        return None
+    like_pattern = f"%{filename}"
+    try:
+        row = db.fetch_one(
+            """
+            SELECT acb.tai_xe_id, tx.doi_xe_id, dx.chi_nhanh_id, cn.cong_ty_id
+            FROM anh_canh_bao acb
+            LEFT JOIN tai_xe tx ON acb.tai_xe_id = tx.id
+            LEFT JOIN doi_xe dx ON tx.doi_xe_id = dx.id
+            LEFT JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
+            WHERE acb.duong_dan_anh LIKE %s
+            ORDER BY acb.id DESC
+            LIMIT 1
+            """,
+            (like_pattern,),
+        )
+        if row:
+            return row
+
+        row = db.fetch_one(
+            """
+            SELECT sk.tai_xe_id,
+                   COALESCE(sk.doi_xe_id, tx.doi_xe_id) AS doi_xe_id,
+                   dx.chi_nhanh_id,
+                   cn.cong_ty_id
+            FROM su_kien_canh_bao sk
+            LEFT JOIN tai_xe tx ON sk.tai_xe_id = tx.id
+            LEFT JOIN doi_xe dx ON COALESCE(sk.doi_xe_id, tx.doi_xe_id) = dx.id
+            LEFT JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
+            WHERE sk.duong_dan_anh LIKE %s
+            ORDER BY sk.id DESC
+            LIMIT 1
+            """,
+            (like_pattern,),
+        )
+        if row:
+            return row
+
+        row = db.fetch_one(
+            """
+            SELECT NULL AS tai_xe_id, x.doi_xe_id, dx.chi_nhanh_id, cn.cong_ty_id
+            FROM nguoi_la nl
+            LEFT JOIN xe x ON nl.xe_id = x.id
+            LEFT JOIN doi_xe dx ON x.doi_xe_id = dx.id
+            LEFT JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
+            WHERE nl.duong_dan_anh LIKE %s
+            ORDER BY nl.id DESC
+            LIMIT 1
+            """,
+            (like_pattern,),
+        )
+        return row
+    except Exception:
+        return None
+
+
 def lay_danh_sach_push_token(vai_tro="quan_ly", vai_tro_list=None, doi_xe_id=None):
+    """
+    C2: Lay danh sach Expo Push Token theo dung pham vi to chuc & trang thai tai khoan.
+    - Chi gui cho tai khoan ton tai va dang 'hoat_dong' (bo nhanh tk.id IS NULL).
+    - Khi thieu doi_xe_id (khong xac dinh pham vi) -> chi gui cho admin_he_thong, KHONG phat cheo cong ty.
+    """
     try:
         _ensure_push_token_table()
         roles = list(vai_tro_list) if vai_tro_list else [vai_tro]
@@ -2887,24 +3150,27 @@ def lay_danh_sach_push_token(vai_tro="quan_ly", vai_tro_list=None, doi_xe_id=Non
             sql = f"""
             SELECT DISTINCT tb.expo_push_token
             FROM thiet_bi_thong_bao tb
-            LEFT JOIN tai_khoan tk ON tb.tai_khoan_id = tk.id
+            INNER JOIN tai_khoan tk ON tb.tai_khoan_id = tk.id
             LEFT JOIN doi_xe dx ON dx.id = %s
             LEFT JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
-            WHERE tb.vai_tro IN ({placeholders})
+            WHERE tk.trang_thai = 'hoat_dong'
+              AND tk.vai_tro IN ({placeholders})
               AND (
-                tb.vai_tro = 'admin_he_thong'
+                tk.vai_tro = 'admin_he_thong'
                 OR tk.doi_xe_id = %s
-                OR (tk.doi_xe_id IS NULL AND tk.chi_nhanh_id = dx.chi_nhanh_id)
-                OR (tk.doi_xe_id IS NULL AND tk.chi_nhanh_id IS NULL AND tk.cong_ty_id = cn.cong_ty_id)
-                OR tk.id IS NULL
+                OR (tk.doi_xe_id IS NULL AND dx.chi_nhanh_id IS NOT NULL AND tk.chi_nhanh_id = dx.chi_nhanh_id)
+                OR (tk.doi_xe_id IS NULL AND tk.chi_nhanh_id IS NULL AND cn.cong_ty_id IS NOT NULL AND tk.cong_ty_id = cn.cong_ty_id)
               )
             """
             rows = db.fetch_all(sql, tuple([int(doi_xe_id)] + params + [int(doi_xe_id)]))
         else:
             sql = f"""
-            SELECT DISTINCT expo_push_token
-            FROM thiet_bi_thong_bao
-            WHERE vai_tro IN ({placeholders})
+            SELECT DISTINCT tb.expo_push_token
+            FROM thiet_bi_thong_bao tb
+            INNER JOIN tai_khoan tk ON tb.tai_khoan_id = tk.id
+            WHERE tk.trang_thai = 'hoat_dong'
+              AND tk.vai_tro = 'admin_he_thong'
+              AND tk.vai_tro IN ({placeholders})
             """
             rows = db.fetch_all(sql, tuple(params))
 
@@ -3095,10 +3361,173 @@ def tao_su_kien_canh_bao(
         return None
 
 
-def lay_danh_sach_su_kien_canh_bao(trang_thai=None, limit=50):
+def lay_pham_vi_tu_doi_xe(doi_xe_id):
+    """H1: Tra pham vi 3 cap (doi_xe_id, chi_nhanh_id, cong_ty_id) tu doi_xe_id."""
+    if doi_xe_id is None:
+        return {"doi_xe_id": None, "chi_nhanh_id": None, "cong_ty_id": None}
+    try:
+        row = db.fetch_one(
+            """
+            SELECT dx.id AS doi_xe_id, dx.chi_nhanh_id, cn.cong_ty_id
+            FROM doi_xe dx
+            LEFT JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
+            WHERE dx.id = %s
+            LIMIT 1
+            """,
+            (int(doi_xe_id),),
+        )
+        if row:
+            return {
+                "doi_xe_id": row.get("doi_xe_id"),
+                "chi_nhanh_id": row.get("chi_nhanh_id"),
+                "cong_ty_id": row.get("cong_ty_id"),
+            }
+    except Exception:
+        pass
+    return {"doi_xe_id": int(doi_xe_id), "chi_nhanh_id": None, "cong_ty_id": None}
+
+
+def luu_su_kien_canh_bao_chi_tiet(
+    event_id,
+    loai_canh_bao,
+    noi_dung,
+    tai_xe_id=None,
+    xe_id=None,
+    phien_id=None,
+    nguon="vehicle_camera",
+    muc_do="CAO",
+    duong_dan_anh=None,
+    risk_score=0,
+    device_id=None,
+    occurred_at=None,
+    payload_version="1.0",
+    doi_xe_id=None,
+    chuyen_thuc_te_id=None,
+):
+    """
+    C1 & H1: Phan biet ro ket qua ghi su kien va tra kem pham vi to chuc 3 cap:
+    - created: da commit ban ghi moi
+    - duplicate_same_owner: trung event_id cung chu so huu (tai_xe_id hoac xe_id+device_id)
+    - duplicate_other_owner: trung event_id nhung thuoc chu so huu khac
+    - error: loi DB (giu lai tren outbox de thu lai)
+    """
+    global _alert_table_ready
+    try:
+        if not _alert_table_ready:
+            _ensure_alert_event_table()
+            db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS device_id VARCHAR(100) NULL")
+            db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS occurred_at TIMESTAMP WITH TIME ZONE NULL")
+            db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS payload_version VARCHAR(16) DEFAULT '1.0'")
+            db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS doi_xe_id INT NULL")
+            db.execute("ALTER TABLE su_kien_canh_bao ADD COLUMN IF NOT EXISTS chuyen_thuc_te_id INT NULL")
+            _alert_table_ready = True
+
+        resolved_doi_xe_id = doi_xe_id if doi_xe_id is not None else _resolve_doi_xe_id(xe_id=xe_id, tai_xe_id=tai_xe_id)
+        resolved_trip_id = chuyen_thuc_te_id
+        if resolved_trip_id is None and (xe_id is not None or tai_xe_id is not None):
+            try:
+                trip_row = db.fetch_one(
+                    """
+                    SELECT id, doi_xe_id FROM chuyen_thuc_te
+                    WHERE trang_thai = 'DANG_CHAY'
+                      AND ((%s IS NOT NULL AND xe_id = %s) OR (%s IS NOT NULL AND tai_xe_id = %s))
+                    ORDER BY id DESC LIMIT 1
+                    """,
+                    (xe_id, xe_id, tai_xe_id, tai_xe_id),
+                )
+                if trip_row:
+                    resolved_trip_id = trip_row.get("id")
+                    if resolved_doi_xe_id is None and trip_row.get("doi_xe_id") is not None:
+                        resolved_doi_xe_id = int(trip_row["doi_xe_id"])
+            except Exception:
+                pass
+
+        res = db.execute(
+            """
+            INSERT INTO su_kien_canh_bao
+            (
+                event_id, payload_version, device_id, tai_xe_id, xe_id, phien_id,
+                doi_xe_id, chuyen_thuc_te_id,
+                nguon, loai_canh_bao, muc_do, noi_dung,
+                duong_dan_anh, risk_score, occurred_at, trang_thai
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'MOI')
+            ON CONFLICT (event_id) DO NOTHING
+            RETURNING id
+            """,
+            (
+                event_id,
+                payload_version,
+                device_id,
+                tai_xe_id,
+                xe_id,
+                phien_id,
+                resolved_doi_xe_id,
+                resolved_trip_id,
+                nguon,
+                loai_canh_bao,
+                muc_do,
+                noi_dung,
+                duong_dan_anh,
+                risk_score,
+                occurred_at,
+            ),
+        )
+        if res.lastrowid:
+            scope_3 = lay_pham_vi_tu_doi_xe(resolved_doi_xe_id)
+            return {
+                "status": "created",
+                "id": res.lastrowid,
+                "doi_xe_id": scope_3.get("doi_xe_id"),
+                "chi_nhanh_id": scope_3.get("chi_nhanh_id"),
+                "cong_ty_id": scope_3.get("cong_ty_id"),
+            }
+
+        existing = db.fetch_one(
+            "SELECT id, tai_xe_id, xe_id, device_id, doi_xe_id FROM su_kien_canh_bao WHERE event_id = %s LIMIT 1",
+            (event_id,),
+        )
+        if not existing:
+            return {"status": "error", "id": None, "doi_xe_id": None, "chi_nhanh_id": None, "cong_ty_id": None}
+
+        existing_tx = existing.get("tai_xe_id")
+        same_owner = False
+        if tai_xe_id is not None:
+            same_owner = existing_tx is not None and int(existing_tx) == int(tai_xe_id)
+        else:
+            # Canh bao chua nhan dien tai xe (vd NGUOI_LA): doi chieu xe_id va device_id
+            ex_xe = existing.get("xe_id")
+            ex_dev = existing.get("device_id")
+            xe_match = xe_id is not None and ex_xe is not None and int(ex_xe) == int(xe_id)
+            dev_match = bool(device_id) and bool(ex_dev) and str(ex_dev) == str(device_id)
+            if xe_id is not None and device_id:
+                same_owner = xe_match and dev_match
+            else:
+                same_owner = xe_match or dev_match
+
+        if same_owner:
+            scope_3 = lay_pham_vi_tu_doi_xe(existing.get("doi_xe_id"))
+            return {
+                "status": "duplicate_same_owner",
+                "id": existing.get("id"),
+                "doi_xe_id": scope_3.get("doi_xe_id"),
+                "chi_nhanh_id": scope_3.get("chi_nhanh_id"),
+                "cong_ty_id": scope_3.get("cong_ty_id"),
+            }
+        return {"status": "duplicate_other_owner", "id": None, "doi_xe_id": None, "chi_nhanh_id": None, "cong_ty_id": None}
+    except Exception as e:
+        print("Luu su kien canh bao chi tiet error:", e)
+        return {"status": "error", "id": None, "doi_xe_id": None, "chi_nhanh_id": None, "cong_ty_id": None}
+
+
+def lay_danh_sach_su_kien_canh_bao(trang_thai=None, limit=50, scope=None):
     try:
         _ensure_alert_event_table()
-        sql = """
+        scope_sql, scope_params = _build_org_scope_clause(
+            scope,
+            doi_xe_col="COALESCE(sk.doi_xe_id, tx.doi_xe_id)",
+        )
+        sql = f"""
         SELECT
             sk.*,
             tx.ho_ten,
@@ -3108,10 +3537,11 @@ def lay_danh_sach_su_kien_canh_bao(trang_thai=None, limit=50):
         LEFT JOIN tai_xe tx ON sk.tai_xe_id = tx.id
         LEFT JOIN xe x ON sk.xe_id = x.id
         LEFT JOIN tai_khoan tk ON sk.nguoi_xu_ly_id = tk.id
+        WHERE ({scope_sql})
         """
-        params = []
+        params = list(scope_params)
         if trang_thai and trang_thai in TRANG_THAI_CANH_BAO_HOP_LE:
-            sql += " WHERE sk.trang_thai = %s"
+            sql += " AND sk.trang_thai = %s"
             params.append(trang_thai)
 
         sql += " ORDER BY sk.id DESC LIMIT %s"
@@ -3128,14 +3558,25 @@ def cap_nhat_trang_thai_su_kien_canh_bao(
     nguoi_xu_ly_id,
     ghi_chu_xu_ly=None,
     expected_status=None,
+    scope=None,
 ):
     try:
         if trang_thai not in TRANG_THAI_CANH_BAO_HOP_LE:
             return False
         _ensure_alert_event_table()
+        scope_sql, scope_params = _build_org_scope_clause(
+            scope,
+            doi_xe_col="COALESCE(sk.doi_xe_id, tx.doi_xe_id)",
+        )
         hien_tai = db.fetch_one(
-            "SELECT id, trang_thai FROM su_kien_canh_bao WHERE id = %s LIMIT 1",
-            (canh_bao_id,),
+            f"""
+            SELECT sk.id, sk.trang_thai
+            FROM su_kien_canh_bao sk
+            LEFT JOIN tai_xe tx ON sk.tai_xe_id = tx.id
+            WHERE sk.id = %s AND ({scope_sql})
+            LIMIT 1
+            """,
+            tuple([canh_bao_id] + scope_params),
         )
         if not hien_tai:
             return False
@@ -3146,18 +3587,24 @@ def cap_nhat_trang_thai_su_kien_canh_bao(
         if not kiem_tra_chuyen_trang_thai_canh_bao(current_status, trang_thai):
             return False
 
+        upd_scope_sql, upd_scope_params = _build_org_scope_clause(
+            scope,
+            doi_xe_col="COALESCE(sk.doi_xe_id, (SELECT tx2.doi_xe_id FROM tai_xe tx2 WHERE tx2.id = sk.tai_xe_id))",
+        )
         res = db.execute(
-            """
-            UPDATE su_kien_canh_bao
+            f"""
+            UPDATE su_kien_canh_bao sk
             SET
                 trang_thai = %s,
                 nguoi_xu_ly_id = %s,
                 ghi_chu_xu_ly = COALESCE(%s, ghi_chu_xu_ly),
                 thoi_gian_xu_ly = NOW()
-            WHERE id = %s AND trang_thai = %s
-            RETURNING id
+            WHERE sk.id = %s
+              AND sk.trang_thai = %s
+              AND ({upd_scope_sql})
+            RETURNING sk.id
             """,
-            (trang_thai, nguoi_xu_ly_id, ghi_chu_xu_ly, canh_bao_id, current_status),
+            tuple([trang_thai, nguoi_xu_ly_id, ghi_chu_xu_ly, canh_bao_id, current_status] + upd_scope_params),
         )
         if not res.lastrowid:
             return False
@@ -3272,21 +3719,27 @@ def cap_nhat_heartbeat_thiet_bi(
         return False
 
 
-def lay_danh_sach_thiet_bi_camera(online_timeout_seconds=60):
+def lay_danh_sach_thiet_bi_camera(online_timeout_seconds=60, scope=None):
     try:
         _ensure_device_table()
+        where_sql, params = _build_org_scope_clause(scope, doi_xe_col="COALESCE(tb.doi_xe_id, x.doi_xe_id)")
         rows = db.fetch_all(
-            """
+            f"""
             SELECT
-                tb.*,
+                tb.id, tb.device_id, tb.xe_id, tb.ten_thiet_bi, tb.nguon_camera,
+                tb.fps, tb.camera_ok, tb.trang_thai_hoat_dong,
+                tb.active_driver_id, tb.active_phien_id,
+                tb.outbox_pending, tb.dead_letter_count, tb.lan_cuoi_ket_noi,
                 x.bien_so,
                 tx.ho_ten,
                 EXTRACT(EPOCH FROM (NOW() - tb.lan_cuoi_ket_noi)) AS seconds_since_seen
             FROM thiet_bi_camera tb
             LEFT JOIN xe x ON tb.xe_id = x.id
             LEFT JOIN tai_xe tx ON tb.active_driver_id = tx.id
+            WHERE ({where_sql})
             ORDER BY tb.lan_cuoi_ket_noi DESC
-            """
+            """,
+            tuple(params),
         )
         for row in rows:
             secs = float(row.get("seconds_since_seen") or 9999)

@@ -255,6 +255,7 @@ def cap_nhat_lich_chay_v3(
     ly_do=None,
     actor_id=None,
     actor_role="quan_ly",
+    scope=None,
 ):
     """
     SCH-01, SCH-02, SCH-04:
@@ -269,6 +270,13 @@ def cap_nhat_lich_chay_v3(
                 return False, 404, "Không tìm thấy lịch chạy."
 
             lich_cu = dict(lich_cu)
+            if scope:
+                from core.ops_rules import co_quyen_trong_pham_vi
+                from database.mysql_service import lay_pham_vi_tu_doi_xe
+
+                target_scope = lay_pham_vi_tu_doi_xe(lich_cu.get("doi_xe_id"))
+                if not co_quyen_trong_pham_vi(scope, target_scope):
+                    return False, 403, "Không có quyền cập nhật lịch chạy ngoài phạm vi quản lý."
             if lich_cu["trang_thai"] in LICH_CHAY_TERMINAL_STATUSES:
                 return False, 400, "Lịch đã hủy hoặc đã kết thúc, không thể chỉnh sửa."
             # P0-03: Khong cho doi tai xe / xe / khung gio khi lich dang thuc hien hoac co chuyen DANG_CHAY
@@ -390,7 +398,7 @@ def cap_nhat_lich_chay_v3(
         return False, 500, "Cập nhật lịch chạy thất bại."
 
 
-def huy_lich_chay_v3(lich_id, ly_do_huy, actor_id, actor_role):
+def huy_lich_chay_v3(lich_id, ly_do_huy, actor_id, actor_role, scope=None):
     ly_do_clean = (ly_do_huy or "").strip()
     if not ly_do_clean:
         return False, 400, "Vui lòng nhập lý do hủy lịch chạy."
@@ -402,6 +410,13 @@ def huy_lich_chay_v3(lich_id, ly_do_huy, actor_id, actor_role):
             if not lich:
                 return False, 404, "Không tìm thấy lịch chạy."
             lich = dict(lich)
+            if scope:
+                from core.ops_rules import co_quyen_trong_pham_vi
+                from database.mysql_service import lay_pham_vi_tu_doi_xe
+
+                target_scope = lay_pham_vi_tu_doi_xe(lich.get("doi_xe_id"))
+                if not co_quyen_trong_pham_vi(scope, target_scope):
+                    return False, 403, "Không có quyền hủy lịch chạy ngoài phạm vi quản lý."
             if lich["trang_thai"] in ("DA_HUY", "da_huy"):
                 return True, 200, "Lịch chạy đã được hủy trước đó."
             if lich["trang_thai"] in ("DANG_THUC_HIEN", "dang_chay", "HOAN_THANH", "hoan_thanh"):
@@ -632,7 +647,7 @@ def lay_danh_sach_yeu_cau_doi_lich(scope=None, tai_xe_id=None, trang_thai=None):
         return []
 
 
-def quan_ly_xu_ly_yeu_cau_doi_lich(yeu_cau_id, quyet_dinh, ly_do_tu_choi=None, actor_id=None, actor_role="quan_ly"):
+def quan_ly_xu_ly_yeu_cau_doi_lich(yeu_cau_id, quyet_dinh, ly_do_tu_choi=None, actor_id=None, actor_role="quan_ly", scope=None):
     """
     REQ-01: Quan ly phe duyet (DA_DUYET / TU_CHOI / CAN_BO_SUNG).
     Khi DA_DUYET: kiem tra lai trung lich & dieu kien xe/tai xe trong cung transaction.
@@ -652,6 +667,24 @@ def quan_ly_xu_ly_yeu_cau_doi_lich(yeu_cau_id, quyet_dinh, ly_do_tu_choi=None, a
             if not yc:
                 return False, 404, "Không tìm thấy yêu cầu."
             yc = dict(yc)
+            if scope:
+                from core.ops_rules import co_quyen_trong_pham_vi
+                from database.mysql_service import lay_pham_vi_tu_doi_xe
+
+                cur.execute(
+                    """
+                    SELECT COALESCE(lc.doi_xe_id, tx.doi_xe_id) AS doi_xe_id
+                    FROM lich_chay lc
+                    LEFT JOIN tai_xe tx ON lc.tai_xe_id = tx.id
+                    WHERE lc.id = %s
+                    LIMIT 1
+                    """,
+                    (yc.get("lich_chay_id"),),
+                )
+                lc_scope_row = cur.fetchone()
+                target_dx = lc_scope_row["doi_xe_id"] if lc_scope_row else None
+                if not co_quyen_trong_pham_vi(scope, lay_pham_vi_tu_doi_xe(target_dx)):
+                    return False, 403, "Không có quyền xử lý yêu cầu đổi lịch ngoài phạm vi quản lý."
             if yc["trang_thai"] not in ("CHO_DUYET", "CAN_BO_SUNG"):
                 return False, 409, f"Yêu cầu đang ở trạng thái {yc['trang_thai']}, không thể xử lý lại."
 

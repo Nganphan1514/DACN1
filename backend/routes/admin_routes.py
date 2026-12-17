@@ -103,7 +103,9 @@ def admin_operations_page():
 @admin_bp.route("/api/admin/dashboard")
 @require_role(*ADMIN_PANEL_ROLES)
 def api_admin_dashboard():
-    data = lay_admin_dashboard()
+    from backend.middleware.auth_guard import get_current_scope
+
+    data = lay_admin_dashboard(scope=get_current_scope())
 
     return jsonify({
         "success": True,
@@ -114,8 +116,11 @@ def api_admin_dashboard():
 @admin_bp.route("/api/admin/snapshots")
 @require_role(*MONITOR_ROLES)
 def api_admin_snapshots():
-    drowsy_rows = lay_anh_canh_bao(limit=20)
-    unknown_rows = lay_nguoi_la(limit=20)
+    from backend.middleware.auth_guard import get_current_scope
+
+    scope = get_current_scope()
+    drowsy_rows = lay_anh_canh_bao(limit=20, scope=scope)
+    unknown_rows = lay_nguoi_la(limit=20, scope=scope)
 
     gallery = []
     for row in drowsy_rows:
@@ -149,8 +154,14 @@ def api_admin_snapshots():
 @admin_bp.route("/api/admin/alerts", methods=["GET"])
 @require_role(*MONITOR_ROLES)
 def api_admin_alerts():
+    from backend.middleware.auth_guard import get_current_scope
+
     trang_thai = request.args.get("trang_thai")
-    rows = lay_danh_sach_su_kien_canh_bao(trang_thai=trang_thai, limit=40)
+    rows = lay_danh_sach_su_kien_canh_bao(
+        trang_thai=trang_thai,
+        limit=40,
+        scope=get_current_scope(),
+    )
     for row in rows:
         row["image_url"] = resolve_snapshot_url(row.get("duong_dan_anh"))
     return jsonify({"success": True, "data": rows})
@@ -159,10 +170,22 @@ def api_admin_alerts():
 @admin_bp.route("/api/admin/alerts/<int:canh_bao_id>", methods=["PUT"])
 @require_role(*MANAGER_CONTROL_ROLES)
 def api_update_admin_alert(canh_bao_id):
-    data = request.get_json(silent=True) or {}
-    trang_thai = (data.get("trang_thai") or "").strip()
+    from backend.middleware.auth_guard import get_current_scope, parse_json_object
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
+
+    raw_status = data.get("trang_thai")
+    raw_expected = data.get("expected_status")
+    if not isinstance(raw_status, str) or not raw_status.strip():
+        return jsonify({"success": False, "message": "Trạng thái không hợp lệ."}), 400
+    if raw_expected is not None and not isinstance(raw_expected, str):
+        return jsonify({"success": False, "message": "expected_status phải là chuỗi."}), 400
+
+    trang_thai = raw_status.strip()
     ghi_chu = data.get("ghi_chu_xu_ly")
-    expected_status = (data.get("expected_status") or "").strip() or None
+    expected_status = raw_expected.strip() if isinstance(raw_expected, str) and raw_expected.strip() else None
 
     ok = cap_nhat_trang_thai_su_kien_canh_bao(
         canh_bao_id=canh_bao_id,
@@ -170,13 +193,14 @@ def api_update_admin_alert(canh_bao_id):
         nguoi_xu_ly_id=g.current_user["id"],
         ghi_chu_xu_ly=ghi_chu,
         expected_status=expected_status,
+        scope=get_current_scope(),
     )
     return jsonify({
         "success": ok,
         "message": (
             "Đã cập nhật trạng thái cảnh báo."
             if ok
-            else "Chuyển trạng thái không hợp lệ hoặc cảnh báo đã được người khác xử lý."
+            else "Chuyển trạng thái không hợp lệ, ngoài phạm vi quản lý hoặc cảnh báo đã được người khác xử lý."
         ),
     }), 200 if ok else 409
 
@@ -184,7 +208,9 @@ def api_update_admin_alert(canh_bao_id):
 @admin_bp.route("/api/admin/devices", methods=["GET"])
 @require_role(*MONITOR_ROLES)
 def api_admin_devices():
-    rows = lay_danh_sach_thiet_bi_camera(online_timeout_seconds=60)
+    from backend.middleware.auth_guard import get_current_scope
+
+    rows = lay_danh_sach_thiet_bi_camera(online_timeout_seconds=60, scope=get_current_scope())
     return jsonify({"success": True, "data": rows})
 
 
@@ -197,9 +223,14 @@ def admin_drivers_page():
 @admin_bp.route("/api/admin/drivers", methods=["GET"])
 @require_role(*FLEET_VIEW_ROLES)
 def api_admin_drivers():
-    data = lay_danh_sach_tai_xe()
+    from backend.middleware.auth_guard import get_current_scope
+
+    data = lay_danh_sach_tai_xe(scope=get_current_scope())
     for item in data:
-        item["so_gplx_masked"] = mask_sensitive_id(item.get("so_gplx"))
+        masked = mask_sensitive_id(item.get("so_gplx"))
+        item["so_gplx_masked"] = masked
+        # H2: Khong tra so GPLX nguyen ban trong danh sach tong hop
+        item["so_gplx"] = masked
 
     role = g.current_user["vai_tro"]
     if data and request.args.get("include") == "face_status" and co_quyen(role, "drivers:register_face"):
@@ -223,7 +254,11 @@ def api_admin_drivers():
 @admin_bp.route("/api/admin/drivers", methods=["POST"])
 @require_role(*FLEET_MANAGE_ROLES)
 def api_create_driver():
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import parse_json_object
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
 
     required_fields = [
         "ten_dang_nhap",
@@ -243,6 +278,8 @@ def api_create_driver():
             "message": "Vui lòng nhập đầy đủ tên đăng nhập, mật khẩu và họ tên."
         }), 400
 
+    from backend.middleware.auth_guard import get_current_scope
+
     tai_xe_id = tao_tai_xe_va_tai_khoan(
         ten_dang_nhap=data.get("ten_dang_nhap"),
         mat_khau=data.get("mat_khau"),
@@ -252,6 +289,8 @@ def api_create_driver():
         dia_chi=data.get("dia_chi"),
         trang_thai=data.get("trang_thai", "dang_lam"),
         quan_ly_id=g.current_user["id"],
+        doi_xe_id=data.get("doi_xe_id"),
+        scope=get_current_scope(),
     )
 
     if tai_xe_id is None:
@@ -272,7 +311,11 @@ def api_create_driver():
 @admin_bp.route("/api/admin/drivers/<int:tai_xe_id>", methods=["PUT"])
 @require_role(*FLEET_MANAGE_ROLES)
 def api_update_driver(tai_xe_id):
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import get_current_scope, parse_json_object
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
 
     ok = cap_nhat_tai_xe_va_thong_bao(
         tai_xe_id=tai_xe_id,
@@ -282,6 +325,7 @@ def api_update_driver(tai_xe_id):
         dia_chi=data.get("dia_chi"),
         trang_thai=data.get("trang_thai"),
         quan_ly_id=g.current_user["id"],
+        scope=get_current_scope(),
     )
 
     return jsonify({
@@ -289,7 +333,7 @@ def api_update_driver(tai_xe_id):
         "message": (
             "Đã cập nhật tài xế và gửi thông báo."
             if ok
-            else "Cập nhật tài xế thất bại."
+            else "Cập nhật tài xế thất bại hoặc ngoài phạm vi quản lý."
         )
     }), 200 if ok else 400
 
@@ -303,7 +347,9 @@ def admin_vehicles_page():
 @admin_bp.route("/api/admin/vehicles", methods=["GET"])
 @require_role(*FLEET_VIEW_ROLES)
 def api_admin_vehicles():
-    data = lay_danh_sach_xe_admin()
+    from backend.middleware.auth_guard import get_current_scope
+
+    data = lay_danh_sach_xe_admin(scope=get_current_scope())
 
     if data and request.args.get("include") == "camera_status" and g.current_user["vai_tro"] in MONITOR_ROLES:
         counts_by_vehicle = defaultdict(Counter)
@@ -322,7 +368,11 @@ def api_admin_vehicles():
 @admin_bp.route("/api/admin/vehicles", methods=["POST"])
 @require_role(*FLEET_MANAGE_ROLES)
 def api_create_vehicle():
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import get_current_scope, parse_json_object
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
 
     bien_so = str(data.get("bien_so", "")).strip()
 
@@ -340,6 +390,8 @@ def api_create_vehicle():
         ghi_chu=data.get("ghi_chu"),
         tai_xe_mac_dinh_id=data.get("tai_xe_mac_dinh_id"),
         quan_ly_id=g.current_user["id"],
+        doi_xe_id=data.get("doi_xe_id"),
+        scope=get_current_scope(),
     )
 
     if xe_id is None:
@@ -347,7 +399,7 @@ def api_create_vehicle():
             "success": False,
             "message": (
                 "Không thể thêm xe. "
-                "Hãy kiểm tra biển số hoặc tài xế phụ trách."
+                "Hãy kiểm tra biển số, đội xe hoặc tài xế phụ trách."
             )
         }), 400
 
@@ -359,8 +411,13 @@ def api_create_vehicle():
 @admin_bp.route("/api/admin/vehicles/<int:xe_id>", methods=["PUT"])
 @require_role(*FLEET_MANAGE_ROLES)
 def api_update_vehicle(xe_id):
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import get_current_scope, parse_json_object
 
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
+
+    scope = get_current_scope()
     xe_cu = lay_xe_theo_id(xe_id)
 
     if not xe_cu:
@@ -382,6 +439,7 @@ def api_update_vehicle(xe_id):
             xe_cu.get("tai_xe_mac_dinh_id")
         ),
         quan_ly_id=g.current_user["id"],
+        scope=scope,
     )
 
     affected_schedules = []
@@ -393,7 +451,7 @@ def api_update_vehicle(xe_id):
         "message": (
             "Đã cập nhật xe."
             if ok
-            else "Cập nhật xe thất bại."
+            else "Cập nhật xe thất bại hoặc ngoài phạm vi quản lý."
         ),
         "affected_schedules": affected_schedules,
     }), 200 if ok else 400
@@ -408,7 +466,9 @@ def admin_analytics_page():
 @admin_bp.route("/api/admin/analytics")
 @require_role(*ADMIN_PANEL_ROLES)
 def api_admin_analytics():
-    data = lay_admin_analytics()
+    from backend.middleware.auth_guard import get_current_scope
+
+    data = lay_admin_analytics(scope=get_current_scope())
 
     return jsonify({
         "success": True,
@@ -462,8 +522,9 @@ def _register_unicode_fonts(base_dir):
 def export_admin_pdf():
     import io
     from xml.sax.saxutils import escape as xml_escape
+    from backend.middleware.auth_guard import get_current_scope
 
-    data = lay_admin_analytics()
+    data = lay_admin_analytics(scope=get_current_scope())
     tu_ngay = request.args.get("from")
     den_ngay = request.args.get("to")
 

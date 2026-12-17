@@ -89,6 +89,7 @@ def _make_jwt(app, user_id, vai_tro, cong_ty_id=1, chi_nhanh_id=10, doi_xe_id=10
                 "cong_ty_id": cong_ty_id,
                 "chi_nhanh_id": chi_nhanh_id,
                 "doi_xe_id": doi_xe_id,
+                "tv": 1,
             },
         )
 
@@ -102,7 +103,8 @@ def test_api_rbac_separation_dispatcher_monitor_company_admin_driver():
     tok_qtcty = _make_jwt(app, 13, ROLE_QUAN_TRI_CONG_TY, chi_nhanh_id=None, doi_xe_id=None)
     tok_tx = _make_jwt(app, 14, ROLE_TAI_XE, tai_xe_id=500)
 
-    with patch("backend.middleware.auth_guard._is_account_active", return_value=True):
+    with patch("backend.middleware.auth_guard._is_account_active", return_value=True), \
+         patch("backend.middleware.auth_guard._is_token_version_valid", return_value=True):
         # 1. Dieu phoi vien: xem duoc lich, bi chan 403 khi xac minh canh bao / huy lich / tao chi nhanh
         with patch("backend.routes.scheduler_routes.lay_danh_sach_lich_chay_v3", return_value=[]):
             assert client.get("/api/admin/schedules", headers={"Authorization": f"Bearer {tok_dpv}"}).status_code == 200

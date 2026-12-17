@@ -200,7 +200,7 @@ def tai_xe_ket_thuc_chuyen(chuyen_id, tai_xe_id, actor_id, ghi_chu=None):
         return False, 500, "Kết thúc chuyến đi thất bại."
 
 
-def quan_ly_ket_thuc_chuyen_ngoai_le(chuyen_id, ly_do_ngoai_le, actor_id, actor_role):
+def quan_ly_ket_thuc_chuyen_ngoai_le(chuyen_id, ly_do_ngoai_le, actor_id, actor_role, scope=None):
     """
     TRIP-03: Quan ly ket thuc chuyen ngoai le — bat buoc nhap ly do chi tiet & ghi audit log.
     """
@@ -215,6 +215,12 @@ def quan_ly_ket_thuc_chuyen_ngoai_le(chuyen_id, ly_do_ngoai_le, actor_id, actor_
             if not chuyen:
                 return False, 404, "Không tìm thấy chuyến thực tế."
             chuyen = dict(chuyen)
+            if scope:
+                from core.ops_rules import co_quyen_trong_pham_vi
+                from database.mysql_service import lay_pham_vi_tu_doi_xe
+
+                if not co_quyen_trong_pham_vi(scope, lay_pham_vi_tu_doi_xe(chuyen.get("doi_xe_id"))):
+                    return False, 403, "Không có quyền kết thúc chuyến ngoài phạm vi quản lý."
 
             if chuyen["trang_thai"] in ("HOAN_THANH", "KET_THUC_NGOAI_LE"):
                 return False, 409, f"Chuyến đi đã kết thúc ({chuyen['trang_thai']})."
@@ -553,10 +559,16 @@ def quet_camera_mat_ket_noi(timeout_seconds=60):
     return newly_offline
 
 
-def lay_lich_su_ket_noi_camera(device_id=None, chuyen_thuc_te_id=None, limit=50):
+def lay_lich_su_ket_noi_camera(device_id=None, chuyen_thuc_te_id=None, limit=50, scope=None):
     try:
         where = ["1=1"]
         params = []
+        if scope:
+            from database.org_service import build_scope_filter_sql
+
+            scope_sql, scope_params = build_scope_filter_sql(scope, doi_xe_col="x.doi_xe_id")
+            where.append(f"({scope_sql})")
+            params.extend(scope_params)
         if device_id:
             where.append("ls.device_id = %s")
             params.append(device_id)

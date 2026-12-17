@@ -103,11 +103,13 @@ def test_p0_01b_and_p0_05_checklist_status_non_blocking_and_scoped():
                 "ten_dang_nhap": "tx_52",
                 "vai_tro": ROLE_TAI_XE,
                 "tai_xe_id": 501,
+                "tv": 1,
             },
         )
 
     with (
         patch("backend.middleware.auth_guard._is_account_active", return_value=True),
+        patch("backend.middleware.auth_guard._is_token_version_valid", return_value=True),
         patch("backend.routes.p1_routes._driver_owns_schedule", return_value=True),
         patch("backend.routes.p1_routes.lay_checklist_theo_lich", return_value=[]) as mock_get,
     ):

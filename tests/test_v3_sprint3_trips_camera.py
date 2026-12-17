@@ -20,6 +20,7 @@ def _make_jwt(app, user_id, vai_tro, tai_xe_id=None):
                 "cong_ty_id": 1,
                 "chi_nhanh_id": 10,
                 "doi_xe_id": 100,
+                "tv": 1,
             },
         )
 
@@ -78,7 +79,8 @@ def test_sprint3_trip_and_camera_api_rbac():
     tok_ql = _make_jwt(app, 32, ROLE_QUAN_LY)
     tok_tx = _make_jwt(app, 33, ROLE_TAI_XE, tai_xe_id=501)
 
-    with patch("backend.middleware.auth_guard._is_account_active", return_value=True):
+    with patch("backend.middleware.auth_guard._is_account_active", return_value=True), \
+         patch("backend.middleware.auth_guard._is_token_version_valid", return_value=True):
         # 1. Dieu phoi vien khong duoc ket thuc chuyen ngoai le (403)
         res_dpv = client.post(
             "/api/admin/trips/10/force-complete",

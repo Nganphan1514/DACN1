@@ -5,6 +5,7 @@ import logging
 import os
 import queue
 import threading
+import time
 import uuid
 
 from flask import Blueprint, Response, g, jsonify, request, send_from_directory, stream_with_context
@@ -16,6 +17,7 @@ from database.mysql_service import (
     cap_nhat_heartbeat_thiet_bi,
     kiem_tra_quyen_xem_anh_snapshot,
     luu_expo_push_token,
+    luu_su_kien_canh_bao_chi_tiet,
     tao_su_kien_canh_bao,
     them_ghi_chu,
     xoa_expo_push_token,
@@ -61,9 +63,16 @@ def broadcast_event(event_data):
     with _sub_lock:
         dead = []
         for entry in _subscribers:
-            q, sub_scope = entry if isinstance(entry, tuple) else (entry, None)
-            if has_target_scope and isinstance(sub_scope, dict):
-                if not co_quyen_trong_pham_vi(sub_scope, target_scope):
+            if isinstance(entry, tuple):
+                q, sub_scope = entry[0], entry[1]
+            else:
+                q, sub_scope = entry, None
+            if isinstance(sub_scope, dict):
+                if has_target_scope:
+                    if not co_quyen_trong_pham_vi(sub_scope, target_scope):
+                        continue
+                elif sub_scope.get("vai_tro") != "admin_he_thong":
+                    # C2: Canh bao thieu pham vi to chuc chi gui cho admin_he_thong, khong phat cheo cong ty
                     continue
             try:
                 q.put_nowait(event_data)
@@ -85,7 +94,11 @@ def api_internal_alert_event():
             "message": "Unauthorized internal event key."
         }), 401
 
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import parse_json_object
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
     snapshot_url = data.get("snapshot_url")
     if snapshot_url and not str(snapshot_url).startswith(("http://", "https://")):
         snapshot_url = None
@@ -100,8 +113,9 @@ def api_internal_alert_event():
     risk_score = int(data.get("risk_score", 0) or 0)
     message = data.get("message") or "Phát hiện cảnh báo mới"
 
-    # P0-2 + P0+ REV-04: Luu su kien canh bao co Event Contract & chong trung UUID
-    inserted_id = tao_su_kien_canh_bao(
+    # C1 & H1: Dung hop dong luu co trang thai (created / duplicate_same_owner / duplicate_other_owner / error)
+    # va gan du pham vi to chuc 3 cap (doi_xe_id, chi_nhanh_id, cong_ty_id) cho SSE & Push
+    save_res = luu_su_kien_canh_bao_chi_tiet(
         event_id=event_id,
         loai_canh_bao=event_type,
         noi_dung=message,
@@ -116,7 +130,21 @@ def api_internal_alert_event():
         occurred_at=data.get("occurred_at"),
         payload_version=data.get("payload_version") or "1.0",
     )
+    status = save_res.get("status") if isinstance(save_res, dict) else "error"
+    if status == "duplicate_other_owner":
+        return jsonify({
+            "success": False,
+            "event_id": event_id,
+            "message": "Xung đột event_id với chủ sở hữu khác.",
+        }), 422
+    if status not in ("created", "duplicate_same_owner"):
+        return jsonify({
+            "success": False,
+            "event_id": event_id,
+            "message": "Không thể lưu sự kiện cảnh báo vào cơ sở dữ liệu.",
+        }), 503
 
+    inserted_id = save_res.get("id")
     event = {
         "id": inserted_id,
         "event_id": event_id,
@@ -129,25 +157,31 @@ def api_internal_alert_event():
         "message": message,
         "risk_score": risk_score,
         "snapshot_url": snapshot_url,
+        "doi_xe_id": save_res.get("doi_xe_id"),
+        "chi_nhanh_id": save_res.get("chi_nhanh_id"),
+        "cong_ty_id": save_res.get("cong_ty_id"),
         "trang_thai": "MOI",
         "timestamp": data.get("timestamp") or datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
     }
 
     # Chi phat SSE & Push neu la su kien moi (tranh ban trung khi retry offline)
-    if inserted_id is not None:
+    if status == "created":
         broadcast_event(event)
         send_alert_push_to_managers_async(event)
 
-    # Khi xe bao BUON_NGU len Server -> danh dau de App dien thoai tai xe gui GPS that len ngay
-    # de Server tim tram xang / tram nghi gan nhat va bao lai cho xe doc len cho tai xe
-    if event_type == "BUON_NGU" and data.get("tai_xe_id"):
-        mark_driver_drowsy_alert(
-            tai_xe_id=data.get("tai_xe_id"),
-            event_id=event_id,
-            message=message,
-        )
+        # Khi xe bao BUON_NGU len Server -> danh dau de App dien thoai tai xe gui GPS that len ngay
+        if event_type == "BUON_NGU" and data.get("tai_xe_id"):
+            mark_driver_drowsy_alert(
+                tai_xe_id=data.get("tai_xe_id"),
+                event_id=event_id,
+                message=message,
+            )
 
-    return jsonify({"success": True, "event_id": event_id, "duplicate": inserted_id is None})
+    return jsonify({
+        "success": True,
+        "event_id": event_id,
+        "duplicate": status == "duplicate_same_owner",
+    })
 
 
 @realtime_bp.route("/api/internal/device-heartbeat", methods=["POST"])
@@ -158,7 +192,11 @@ def api_internal_device_heartbeat():
     if not hmac.compare_digest(str(api_key), str(INTERNAL_API_KEY)):
         return jsonify({"success": False, "message": "Unauthorized internal key."}), 401
 
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import parse_json_object
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
     device_id = (data.get("device_id") or "").strip()
     if not device_id:
         return jsonify({"success": False, "message": "Thiếu device_id."}), 400
@@ -326,7 +364,11 @@ start_camera_offline_watcher()
 @realtime_bp.route("/api/push/register-token", methods=["POST"])
 @require_auth
 def api_register_push_token():
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import parse_json_object
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
     token = (data.get("expo_push_token") or "").strip()
     platform = (data.get("platform") or "unknown").strip()
 
@@ -351,10 +393,36 @@ def api_register_push_token():
 @realtime_bp.route("/api/push/unregister-token", methods=["POST"])
 @require_auth
 def api_unregister_push_token():
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import parse_json_object
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
     token = (data.get("expo_push_token") or "").strip()
     ok = xoa_expo_push_token(token, tai_khoan_id=g.current_user["id"])
     return jsonify({"success": ok})
+
+
+SSE_MAX_CONNECTION_SECONDS = 1800
+SSE_REVALIDATE_INTERVAL_SECONDS = 30
+
+
+def _is_sse_session_still_valid(user_id, tv, original_scope):
+    """H6: Kiem tra dinh ky tai khoan/token_version va pham vi to chuc cho ket noi SSE dang mo."""
+    from backend.middleware.auth_guard import _is_token_version_valid
+    from database.org_service import lay_pham_vi_tai_khoan
+
+    if not _is_token_version_valid(user_id, tv):
+        return False
+
+    fresh = lay_pham_vi_tai_khoan(user_id)
+    if not fresh:
+        return True
+
+    for key in ("vai_tro", "cong_ty_id", "chi_nhanh_id", "doi_xe_id"):
+        if fresh.get(key) != (original_scope or {}).get(key):
+            return False
+    return True
 
 
 @realtime_bp.route("/api/admin/events", methods=["GET"])
@@ -363,14 +431,29 @@ def api_admin_events():
     from backend.middleware.auth_guard import get_current_scope
 
     client_queue = queue.Queue(maxsize=50)
-    sub_entry = (client_queue, get_current_scope())
+    current_scope = get_current_scope()
+    user_id = g.current_user["id"]
+    token_tv = g.current_user.get("tv")
+    opened_at = time.time()
+
+    sub_entry = (client_queue, current_scope, {"user_id": user_id, "tv": token_tv, "opened_at": opened_at})
     with _sub_lock:
         _subscribers.append(sub_entry)
 
     def event_stream():
+        last_check = opened_at
         try:
             yield f"event: connected\ndata: {json.dumps({'status': 'ok'})}\n\n"
             while True:
+                now = time.time()
+                if (now - opened_at) >= SSE_MAX_CONNECTION_SECONDS:
+                    yield f"event: reconnect\ndata: {json.dumps({'reason': 'max_age'})}\n\n"
+                    break
+                if (now - last_check) >= SSE_REVALIDATE_INTERVAL_SECONDS:
+                    last_check = now
+                    if not _is_sse_session_still_valid(user_id, token_tv, current_scope):
+                        yield f"event: revoked\ndata: {json.dumps({'reason': 'session_or_scope_changed'})}\n\n"
+                        break
                 try:
                     event = client_queue.get(timeout=15)
                     payload = json.dumps(event, ensure_ascii=False)
@@ -395,10 +478,34 @@ def api_admin_events():
 @realtime_bp.route("/api/snapshots/<path:filename>", methods=["GET"])
 @require_auth
 def api_get_snapshot(filename):
-    safe_name = os.path.basename(filename)
+    from backend.middleware.auth_guard import get_current_scope
+    from core.ops_rules import co_quyen_trong_pham_vi
+    from database.mysql_service import lay_pham_vi_anh_snapshot
 
-    # P0+ REV-07 & V3.0: Chi nhom quan tri/giam sat hoac dung tai xe so huu anh moi duoc xem
-    if g.current_user.get("vai_tro") not in ADMIN_PANEL_ROLES:
+    safe_name = os.path.basename(filename)
+    role = g.current_user.get("vai_tro")
+
+    # P0+ REV-07, V3.0 & C3:
+    # - admin_he_thong: xem toan he thong
+    # - nhom quan tri khac: bat buoc phai co lien ket anh trong DB va nam trong pham vi cong ty/chi nhanh/doi xe
+    # - tai_xe: chi xem anh cua chinh minh
+    if role == "admin_he_thong":
+        pass
+    elif role in ADMIN_PANEL_ROLES:
+        target_scope = lay_pham_vi_anh_snapshot(safe_name)
+        if not target_scope or not any(
+            target_scope.get(k) is not None for k in ("cong_ty_id", "chi_nhanh_id", "doi_xe_id")
+        ):
+            return jsonify({
+                "success": False,
+                "message": "Bạn không có quyền xem ảnh này.",
+            }), 403
+        if not co_quyen_trong_pham_vi(get_current_scope(), target_scope):
+            return jsonify({
+                "success": False,
+                "message": "Bạn không có quyền xem ảnh ngoài phạm vi quản lý.",
+            }), 403
+    else:
         tai_xe_id = g.current_user.get("tai_xe_id")
         if not kiem_tra_quyen_xem_anh_snapshot(safe_name, tai_xe_id):
             return jsonify({
@@ -428,7 +535,11 @@ def api_driver_update_location():
     App dien thoai tai xe gui toa do GPS that (lat, lng) len Server.
     Server tim danh sach tram xang & tram nghi gan nhat, luu san cho xe doc len va tra ve App.
     """
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import parse_json_object
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
     tai_xe_id = g.current_user.get("tai_xe_id") or data.get("tai_xe_id") or g.current_user.get("id")
     lat = data.get("lat")
     lng = data.get("lng")
