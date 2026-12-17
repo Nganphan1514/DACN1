@@ -260,6 +260,30 @@ function statusText(status) {
     return status || "Chưa xác định";
 }
 
+function renderCameraStatus(counts) {
+    if (!counts) return "";
+
+    const badges = [
+        [counts.OFFLINE, "danger", "▲", "mất kết nối"],
+        [counts.ONLINE_DEGRADED, "caution", "◆", "suy giảm"],
+        [counts.ONLINE_HEALTHY, "safe", "✓", "ổn định"],
+    ].filter(([count]) => Number.isInteger(count) && count > 0)
+        .map(([count, tone, icon, label]) => `
+            <li class="ds-badge ds-badge--${tone} tabular-nums">
+                <span aria-hidden="true">${icon}</span> ${count} ${label}
+            </li>
+        `).join("");
+
+    return `
+        <div class="sa-admin-record-status">
+            <span>Camera</span>
+            <ul class="sa-admin-record-status__list">
+                ${badges || '<li class="ds-badge ds-badge--neutral"><span aria-hidden="true">○</span> Chưa có dữ liệu</li>'}
+            </ul>
+        </div>
+    `;
+}
+
 /* ================================================= */
 /* LOAD DANH SÁCH TÀI XẾ */
 /* ================================================= */
@@ -348,7 +372,7 @@ async function loadVehicles() {
     `;
 
     try {
-        const res = await fetch("/api/admin/vehicles");
+        const res = await fetch("/api/admin/vehicles?include=camera_status");
         const json = await res.json();
 
         if (!res.ok || !json.success) {
@@ -435,6 +459,8 @@ async function loadVehicles() {
                         </span>
 
                     </div>
+
+                    ${renderCameraStatus(item.camera_status_counts)}
 
                     <div class="mb-4 bg-slate-800/60 rounded-2xl p-4 border border-slate-700">
 

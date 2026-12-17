@@ -90,15 +90,15 @@ Trong 17 trang, `auth/login.html` và `admin/dashboard.html` chỉ dùng CSS chu
   - Làm đẹp Top Command Bar sticky, thanh tab vận hành (`[data-operation-tab]`, `#cnt-*`), bố cục Master–Detail 2 cột (`#aiMasterList` / `#aiDetailPane`), và các tab `#panel-appeals`, `#panel-trips`, `#panel-requests`, `#panel-org`.
   - Kiểm tra hiển thị badge đếm, nút hành động và cuộn độc lập trên màn hình desktop `1280px`/`1440px` và mobile.
   - Kiểm tra ngày 17/12/2026 đạt **70/70 ca Python** và **4/4 ca Mobile**. Chrome với dữ liệu mô phỏng đạt ở 320, 375, 768, 960, 961, 1280 và 1440 px. Đã xác nhận thanh lệnh cố định khi cuộn, badge đếm, chuyển tab, cuộn độc lập hai khung AI trên desktop, nút thao tác theo quyền, phóng ảnh bằng chứng và mở chi tiết nhật ký. Các biểu thức Jinja2 và hook hiện có được giữ nguyên. Trong script nội tuyến chỉ đổi class trình bày.
-- [ ] **T3.3 — `backend/templates/admin/drivers.html`:**
+- [x] **T3.3 — `backend/templates/admin/drivers.html`:**
   - Chuẩn hóa header, bộ lọc tìm kiếm, thẻ/bảng danh sách tài xế, hiển thị trạng thái dữ liệu khuôn mặt & phân quyền, và styling các modal/drawer thao tác.
-  - **Ràng buộc:** Không chạm vào `<script>` xử lý API CRUD / đăng ký khuôn mặt / phân công trong file.
+  - **Phạm vi đã duyệt:** Kết nối trạng thái vào lượt đọc danh sách. Giữ nguyên các thao tác tạo, sửa, đăng ký khuôn mặt và phân công.
   - [x] Đã cập nhật tiêu đề, KPI, tìm kiếm, thẻ hồ sơ, trạng thái làm việc, chỉ báo quyền xem và modal thêm tài xế.
-  - [ ] Hiển thị trạng thái khuôn mặt trên thẻ tài xế cần bổ sung phần dựng dữ liệu. Trang hiện tại chưa hiển thị trường này.
-- [ ] **T3.4 — `backend/templates/admin/vehicles.html`:**
+  - [x] Thẻ tài xế hiển thị **Đã đăng ký** hoặc **Chưa đăng ký**. API chỉ bổ sung trạng thái khi trang yêu cầu và tài khoản có quyền `drivers:register_face` trong phạm vi tổ chức của tài xế. Phản hồi chỉ bổ sung trạng thái đăng ký, tra cứu từ các mẫu đang hoạt động.
+- [x] **T3.4 — `backend/templates/admin/vehicles.html`:**
   - Chuẩn hóa danh sách xe, thẻ trạng thái xe/thiết bị camera, bộ lọc và modal tạo/sửa xe.
   - [x] Đã cập nhật tiêu đề, KPI, tìm kiếm, thẻ trạng thái xe, trường cập nhật xe và modal thêm xe.
-  - [ ] Hiển thị trạng thái thiết bị camera trên thẻ xe cần kết nối dữ liệu camera vào danh sách xe. Dashboard đã có khu vực kết nối camera riêng.
+  - [x] Thẻ xe hiển thị số camera **Ổn định**, **Suy giảm** và **Mất kết nối** theo từng xe. API chỉ bổ sung thống kê khi trang yêu cầu và áp dụng nhóm quyền của `GET /api/admin/devices`. Dùng cùng nguồn và cách phân loại với Dashboard.
 - [x] **T3.5 — `backend/templates/admin/scheduler.html`:**
   - Làm đẹp giao diện điều phối lịch chạy, thẻ lịch, bộ lọc ngày/trạng thái, biểu mẫu tạo/sửa lịch, giữ nguyên toàn bộ ID & event bindings.
   - Tìm theo ngày hoặc trạng thái qua ô tìm kiếm có sẵn. Đã kiểm tra với ngày `2026-12-17` và trạng thái `Đã hủy`.
@@ -110,21 +110,38 @@ Trong 17 trang, `auth/login.html` và `admin/dashboard.html` chỉ dùng CSS chu
 
 **Kiểm tra T3.3–T3.7 ngày 17/12/2026.** Python đạt **70/70 ca**, Mobile đạt **4/4 ca**. Chrome với dữ liệu mô phỏng đạt trên cả năm trang ở 320, 375, 768, 1280 và 1440 px. Đã kiểm tra tìm kiếm, lọc trạng thái, mở/đóng modal thêm, quyền xem, biểu đồ và liên kết PDF. Các ID, biểu thức Jinja2, URL và trình xử lý sự kiện hiện có được giữ nguyên.
 
+**Kiểm tra sau khi kết nối dữ liệu T3.3–T3.4 ngày 17/12/2026.** Python đạt **70/70 ca**, Mobile đạt **4/4 ca**. Kiểm tra API với dữ liệu mô phỏng bao phủ sáu vai trò, phạm vi tài xế, nhiều camera trên một xe, lỗi nguồn dữ liệu và phản hồi danh sách mặc định. Chrome đạt ở 7 chiều rộng từ 320 đến 1440 px cho cả hai trang, gồm trạng thái hiển thị theo quyền, tìm kiếm và modal thêm.
+
 ---
 
 ## Giai đoạn 4 — Giao diện Web Tài xế (8 trang trong `backend/templates/driver/`)
-- [ ] **T4.1 — `backend/templates/driver/dashboard.html`:**
+- [x] **T4.1 — `backend/templates/driver/dashboard.html`:**
   - Tối ưu giao diện Cabin Web: banner trạng thái camera (`#ai-status-card`), thẻ ca chạy hiện tại, nút hành động nhanh, tương phản cao trong điều kiện thiếu sáng.
-- [ ] **T4.2 — `backend/templates/driver/schedules.html` & `backend/templates/driver/history.html`:**
+  - Áp dụng bảng màu nền tối đã chốt, biểu tượng và nhãn riêng cho bốn trạng thái camera, số dạng `tabular-nums` cho biển số và giờ xuất phát. Trên màn hình rộng, hai nút thao tác nằm cạnh thẻ ca chạy. Trên màn hình hẹp, các khối xếp dọc.
+  - Kiểm tra ngày 17/12/2026 đạt **70/70 ca Python** và **4/4 ca Mobile**. Chrome với dữ liệu mô phỏng đạt 45 lượt kiểm tra ở 9 chiều rộng từ 320 đến 1440 px. Đã kiểm tra trạng thái camera, dữ liệu trống và chuỗi dài, độ tương phản chữ, focus bàn phím, vùng chạm và khả năng cuộn tới các nút phía trên thanh điều hướng đáy. Đã đối chiếu các biểu thức Jinja2, ID, URL và script hiện có.
+- [x] **T4.2 — `backend/templates/driver/schedules.html` & `backend/templates/driver/history.html`:**
   - Làm đẹp `#cameraBanner`, `#activeTripBox`, Mini Stepper 3 bước (`Xác nhận → Checklist → Khởi hành`), danh sách thẻ lịch chạy, nút mở Drawer Checklist 6 mục, và bảng/danh sách lịch sử chạy.
-- [ ] **T4.3 — `backend/templates/driver/violations.html` & `backend/templates/driver/reports.html`:**
+  - [x] Đã cập nhật giao diện hai trang theo bộ thiết kế nền tối. Trang Lịch sử có thẻ thống kê, bộ lọc và thẻ phiên lái với số dạng `tabular-nums`. Đã đối chiếu biểu thức Jinja2, ID, URL và handler. Script nội tuyến chỉ đổi class trình bày.
+  - [x] Kiểm tra ngày 17/12/2026 đạt **70/70 ca Python** và **4/4 ca Mobile**. Chrome với dữ liệu mô phỏng đạt ở 7 chiều rộng từ 320 đến 1440 px. Đã kiểm tra cảnh báo camera, chuyến đang chạy, vùng bấm, focus bàn phím, Drawer Checklist 6 mục, phản hồi ✓/! trên stepper và bộ lọc lịch sử.
+  - [x] Trang Lịch sử nạp UI Kit dùng chung để hàm `UI.escHtml` hiện có chạy khi API trả về phiên lái. Đã kiểm tra lại template trên Chrome với API mô phỏng: UI Kit tải một lần từ chính trang, cả bốn phiên hiển thị, bộ đếm và toàn bộ bộ lọc hoạt động. Sau lần sửa này, responsive vẫn đạt ở 7 chiều rộng từ 320 đến 1440 px, Python đạt **70/70 ca** và Mobile đạt **4/4 ca**.
+- [x] **T4.3 — `backend/templates/driver/violations.html` & `backend/templates/driver/reports.html`:**
   - Tinh chỉnh thẻ vi phạm AI, ảnh bằng chứng bấm mở Lightbox, timeline trạng thái khiếu nại, và form gửi báo cáo sự cố.
-- [ ] **T4.4 — `backend/templates/driver/notifications.html`:**
+  - Áp dụng giao diện nền tối cho ba tab An toàn, giữ toàn khung ảnh trong ảnh thu nhỏ và làm rõ ba mốc khiếu nại bằng nhãn, viền và màu. Trang Báo cáo dùng bố cục một cột trên màn hình hẹp và đặt biểu mẫu cạnh lịch sử trên màn hình rộng.
+  - Kiểm tra ngày 17/12/2026 đạt **70/70 ca Python** và **4/4 ca Mobile**. Chrome với dữ liệu mô phỏng đạt ở 7 chiều rộng từ 320 đến 1440 px. Đã kiểm tra mở và đóng Lightbox, gửi khiếu nại, lọc lịch sử, gửi báo cáo và trạng thái tải, trống, thành công, lỗi. Biểu thức Jinja2, hook, URL, payload và các điều kiện hiện có được giữ nguyên. Script nội tuyến chỉ đổi class trình bày.
+- [x] **T4.4 — `backend/templates/driver/notifications.html`:**
   - Làm mới danh sách thông báo (phân biệt rõ đã đọc / chưa đọc bằng màu + biểu tượng + nhãn), empty state sạch sẽ.
-- [ ] **T4.5 — `backend/templates/driver/profile.html`:**
+  - Thông báo chưa đọc có nhãn, biểu tượng phong bì mới và viền xanh. Thông báo đã đọc có nhãn và biểu tượng phong bì mở. Bộ đếm, thời gian và trạng thái hộp thư trống dùng chung bộ thiết kế của các trang tài xế.
+  - Kiểm tra ngày 17/12/2026 đạt **70/70 ca Python** và **4/4 ca Mobile**. Chrome với dữ liệu mô phỏng đạt ở 7 chiều rộng từ 320 đến 1440 px, gồm hộp thư trống, nội dung dài, thao tác chạm và bàn phím để đánh dấu đã đọc. Đã xác nhận nút tạm khóa khi gửi, mỗi thao tác gửi một yêu cầu và bộ đếm cập nhật sau khi tải lại. Giữ nguyên toàn bộ biểu thức Jinja2, hook và script.
+- [x] **T4.5 — `backend/templates/driver/profile.html`:**
   - Sắp xếp lại card thông tin hồ sơ tài xế, badge trạng thái khuôn mặt/tài khoản, lối tắt cập nhật thông tin & đăng ký khuôn mặt.
-- [ ] **T4.6 — `backend/templates/driver/register_face.html`:**
+  - [x] Hoàn thành bố cục hồ sơ, phương tiện và biểu mẫu theo bộ thiết kế nền tối. Trạng thái làm việc dùng nhãn, biểu tượng và màu từ dữ liệu hồ sơ hiện có. Đã thêm lối tắt đến biểu mẫu, phản hồi lưu từ kết quả sẵn có và lối tắt đăng ký khuôn mặt cho phiên có quyền `drivers:register_face`.
+  - [x] Kiểm tra ngày 17/12/2026 đạt **70/70 ca Python** và **4/4 ca Mobile**. Chrome với dữ liệu mô phỏng đạt ở 8 chiều rộng từ 320 đến 1440 px. Đã kiểm tra hồ sơ thiếu dữ liệu, chuỗi dài, focus bàn phím, quyền hiển thị lối tắt, lưu thành công/thất bại và đăng xuất. Các biểu thức Jinja2, hook, URL và script hiện có được giữ nguyên.
+  - [x] Đã nối trạng thái tài khoản liên kết và trạng thái đăng ký khuôn mặt vào trang Hồ sơ khi mở trang và sau khi lưu. Badge tài khoản phân biệt **Hoạt động**, **Đã khóa**, **Chưa liên kết**. Badge khuôn mặt dựa trên việc tài xế có mẫu đang hoạt động. Giữ nguyên quyền mở và cập nhật hồ sơ, kiểm tra phạm vi tổ chức trước khi hiển thị hai trạng thái và dùng nhãn trung tính khi dữ liệu không có hoặc ngoài phạm vi.
+  - [x] Sau khi nối dữ liệu, Python đạt **70/70 ca**, Mobile đạt **4/4 ca**. Chrome với dữ liệu mô phỏng đạt ở 8 chiều rộng từ 320 đến 1440 px. Đã kiểm tra tài khoản bị khóa hoặc chưa liên kết, khuôn mặt chưa đăng ký, lỗi nguồn dữ liệu, hồ sơ hoặc tài khoản ngoài phạm vi, và hai trạng thái sau khi lưu thành công hoặc thất bại.
+- [x] **T4.6 — `backend/templates/driver/register_face.html`:**
   - Nâng cấp khung camera (`#video`), khung căn chỉnh khuôn mặt & hiệu ứng quét radar, hộp trạng thái (`#status`), nút chụp (`captureFace()`) dễ thao tác bằng 1 tay trên điện thoại.
+  - Đồng bộ khung xem trước, viền căn mặt và bảng trạng thái với giao diện nền tối. Nút quét cao tối thiểu 56 px và rộng hết bảng điều khiển. Hiệu ứng quét hỗ trợ chế độ giảm chuyển động.
+  - Kiểm tra ngày 17/12/2026 đạt **70/70 ca Python** và **4/4 ca Mobile**. Chrome với luồng camera và API mô phỏng đạt ở 8 kích thước màn hình, từ 320 đến 1440 px và có chế độ xoay ngang. Đã kiểm tra quyền camera bị từ chối, ba mẫu JPEG, tiến độ, kết quả thành công/thất bại và chuyển về Hồ sơ. Các biểu thức Jinja2, hook và toàn bộ script camera được giữ nguyên.
 
 ---
 

@@ -278,7 +278,7 @@ async function loadDrivers() {
     `;
 
     try {
-        const res = await fetch("/api/admin/drivers");
+        const res = await fetch("/api/admin/drivers?include=face_status");
         const json = await res.json();
 
         if (!res.ok || !json.success) {
@@ -351,6 +351,15 @@ async function loadDrivers() {
                         </span>
 
                     </div>
+
+                    ${typeof item.face_registered === "boolean" ? `
+                        <div class="sa-admin-record-status">
+                            <span>Khuôn mặt</span>
+                            ${item.face_registered
+                                ? '<span class="ds-badge ds-badge--safe"><span aria-hidden="true">✓</span> Đã đăng ký</span>'
+                                : '<span class="ds-badge ds-badge--neutral"><span aria-hidden="true">○</span> Chưa đăng ký</span>'}
+                        </div>
+                    ` : ""}
 
                     <fieldset class="space-y-3"{% if not can_manage_fleet %} disabled{% endif %}>
 

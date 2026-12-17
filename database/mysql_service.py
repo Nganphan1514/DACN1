@@ -1553,6 +1553,34 @@ def lay_profile_tai_xe(
         return None
 
 
+def lay_trang_thai_xac_thuc_ho_so_tai_xe(tai_xe_id):
+    try:
+        return db.fetch_one(
+            """
+            SELECT
+                tx.id AS tai_xe_id, tx.doi_xe_id, dx.chi_nhanh_id, cn.cong_ty_id,
+                CASE WHEN tk.id IS NULL THEN 'unlinked' ELSE tk.trang_thai END AS login_account_status,
+                tk.doi_xe_id AS account_team_id,
+                tk.chi_nhanh_id AS account_branch_id,
+                tk.cong_ty_id AS account_company_id,
+                EXISTS (
+                    SELECT 1
+                    FROM du_lieu_khuon_mat km
+                    WHERE km.tai_xe_id = tx.id AND km.trang_thai = 'hoat_dong'
+                ) AS face_registered
+            FROM tai_xe tx
+            LEFT JOIN tai_khoan tk ON tx.tai_khoan_id = tk.id
+            LEFT JOIN doi_xe dx ON tx.doi_xe_id = dx.id
+            LEFT JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
+            WHERE tx.id = %s
+            """,
+            (tai_xe_id,),
+        )
+    except Exception:
+        logger.exception("Loi lay trang thai xac thuc ho so tai xe")
+        return None
+
+
 # ==========================
 # CAP NHAT PROFILE
 # ==========================
@@ -1675,6 +1703,29 @@ def lay_trang_thai_khuon_mat(tai_xe_id):
             "so_mau": 0,
             "cap_nhat_cuoi": None,
         }
+
+
+def lay_trang_thai_khuon_mat_danh_sach(tai_xe_ids):
+    try:
+        return db.fetch_all(
+            """
+            SELECT
+                tx.id AS tai_xe_id, tx.doi_xe_id, dx.chi_nhanh_id, cn.cong_ty_id,
+                EXISTS (
+                    SELECT 1
+                    FROM du_lieu_khuon_mat km
+                    WHERE km.tai_xe_id = tx.id AND km.trang_thai = 'hoat_dong'
+                ) AS da_dang_ky
+            FROM tai_xe tx
+            LEFT JOIN doi_xe dx ON tx.doi_xe_id = dx.id
+            LEFT JOIN chi_nhanh cn ON dx.chi_nhanh_id = cn.id
+            WHERE tx.id = ANY(%s)
+            """,
+            (tai_xe_ids,),
+        )
+    except Exception:
+        logger.exception("Loi lay trang thai khuon mat theo danh sach tai xe")
+        return []
 
 
 # ==========================

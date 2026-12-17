@@ -2,11 +2,10 @@
 <html lang="vi">
 
 <head>
-
     <meta charset="UTF-8">
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+    <meta name="theme-color" content="#090D16">
     <title>Cabin tài xế · Sleep Alert</title>
 
     <script src="https://cdn.tailwindcss.com"></script>
@@ -14,63 +13,27 @@
     <script src="{{ url_for('static', filename='js/sleep-alert-theme.js') }}"></script>
 
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-
 </head>
 
-<body class="sa-workspace sa-driver-page bg-slate-950 text-white min-h-screen">
-
-    <div class="w-full max-w-md mx-auto px-4 py-6">
-
-        <!-- HEADER -->
-        <div class="sa-page-heading flex justify-between items-center mb-6">
-
-            <div>
-
-                <h1 class="text-3xl font-bold tracking-tight">
-
-                    Sleep Alert
-
-                </h1>
-
-                <p class="text-slate-400 mt-0.5">
-
-                    Xin chào,
-
-                    <span class="font-bold text-green-400">
-
-                        {{ data.ho_ten if data else "Tài xế" }}
-
-                    </span>
-
-                </p>
-
+<body class="ds-body sa-workspace sa-driver-page ds-cabin-page">
+    <main class="ds-cabin">
+        <header class="ds-cabin-header">
+            <div class="ds-cabin-heading">
+                <div class="ds-cabin-brand">
+                    <svg viewBox="0 0 48 48" aria-hidden="true">
+                        <path d="M3 24C9 13 17 9 24 9s15 4 21 15c-6 11-14 15-21 15S9 35 3 24z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>
+                        <circle cx="24" cy="24" r="7" fill="currentColor"/>
+                    </svg>
+                    <span>Sleep Alert</span>
+                </div>
+                <h1>Cabin tài xế</h1>
+                <p>Xin chào, <strong>{{ data.ho_ten if data else "Tài xế" }}</strong></p>
             </div>
-
-            <a href="/logout" class="
-                w-10
-                h-10
-                rounded-full
-                bg-slate-900
-                border
-                border-slate-800
-                flex
-                items-center
-                justify-center
-                text-slate-400
-                hover:text-red-400
-                transition
-            ">
-
-                <span class="material-icons-round text-xl">
-
-                    logout
-
-                </span>
-
+            <a href="/logout" class="ds-btn ds-cabin-logout" aria-label="Đăng xuất">
+                <span class="material-icons-round" aria-hidden="true">logout</span>
+                <span class="ds-cabin-logout-label">Đăng xuất</span>
             </a>
-
-        </div>
-
+        </header>
 
         {% set health = camera.get('health_status') or camera.get('status') %}
         {% if health == 'ONLINE_HEALTHY' %}
@@ -82,271 +45,85 @@
         {% else %}
             {% set camera_title, camera_style, camera_dot = 'Chưa có dữ liệu kết nối camera', 'bg-slate-900 border-slate-800 text-slate-300', 'bg-slate-500' %}
         {% endif %}
-        <div id="ai-status-card" class="rounded-3xl p-5 mb-5 border shadow-lg {{ camera_style }}">
-            <div class="flex items-center gap-4">
-                <span class="h-3 w-3 shrink-0 rounded-full {{ camera_dot }}" aria-hidden="true"></span>
-                <div>
-                    <h2 id="ai-status-title" class="font-bold text-base">{{ camera_title }}</h2>
-                    {% if camera.get('bien_so') %}
-                    <p id="ai-status-text" class="text-xs text-slate-400 mt-0.5">Xe {{ camera.bien_so }}</p>
-                    {% endif %}
-                </div>
+        <section id="ai-status-card" class="ds-card ds-cabin-camera {{ camera_style }}" aria-labelledby="ai-status-title">
+            <div class="ds-cabin-camera-icon" aria-hidden="true">
+                <span class="material-icons-round ds-cabin-icon-online">videocam</span>
+                <span class="material-icons-round ds-cabin-icon-degraded">warning</span>
+                <span class="material-icons-round ds-cabin-icon-offline">videocam_off</span>
+                <span class="material-icons-round ds-cabin-icon-unknown">help_outline</span>
+                <span class="ds-cabin-camera-dot {{ camera_dot }}" aria-hidden="true"></span>
             </div>
-        </div>
-
-        <!-- CURRENT SHIFT -->
-        <div class="
-            rounded-[32px]
-            p-6
-            mb-5
-            bg-slate-900
-            border
-            border-slate-800
-            shadow-2xl
-        ">
-
-            <div class="flex items-center justify-between mb-6">
-
-                <div class="flex items-center gap-2 text-slate-400">
-
-                    <span class="material-icons-round text-xl">
-
-                        local_shipping
-
-                    </span>
-
-                    <h2 class="text-lg font-bold text-slate-200">
-
-                        Thông tin ca chạy
-
-                    </h2>
-
-                </div>
-
-                {% set status_labels = {
-                    'CHO_XAC_NHAN': 'CHỜ XÁC NHẬN', 'DA_XAC_NHAN': 'ĐÃ XÁC NHẬN',
-                    'DANG_THUC_HIEN': 'ĐANG CHẠY', 'HOAN_THANH': 'HOÀN THÀNH',
-                    'DA_HUY': 'ĐÃ HỦY', 'BI_TU_CHOI': 'ĐÃ TỪ CHỐI',
-                    'KET_THUC_NGOAI_LE': 'KẾT THÚC NGOẠI LỆ'
-                } %}
-                {% if data and data.trang_thai == 'tam_ngung' %}
-                    {% set status_label, status_style = 'TẠM NGƯNG', 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30' %}
-                {% else %}
-                    {% set status_label = status_labels.get(schedule_status, 'CHƯA XÁC ĐỊNH' if data and data.lich_id else 'CHƯA CÓ LỊCH') %}
-                    {% set status_style = 'bg-green-500/20 text-green-400 border-green-500/30' if schedule_status == 'DANG_THUC_HIEN'
-                        else 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30' if schedule_status in ['CHO_XAC_NHAN', 'DA_XAC_NHAN']
-                        else 'bg-red-500/20 text-red-400 border-red-500/30' if schedule_status in ['DA_HUY', 'BI_TU_CHOI']
-                        else 'bg-slate-800 text-slate-400 border-slate-700' %}
+            <div>
+                <h2 id="ai-status-title">{{ camera_title }}</h2>
+                {% if camera.get('bien_so') %}
+                <p id="ai-status-text" class="tabular-nums">Xe {{ camera.bien_so }}</p>
                 {% endif %}
-                <span class="px-3 py-1 rounded-full text-xs font-bold tracking-wider border {{ status_style }}">{{ status_label }}</span>
-
-
-
             </div>
+        </section>
 
+        <div class="ds-cabin-grid">
+            <section class="ds-card ds-cabin-shift">
+                <header class="ds-cabin-shift-header">
+                    <h2><span class="material-icons-round" aria-hidden="true">local_shipping</span>Thông tin ca chạy</h2>
+                    {% set status_labels = {
+                        'CHO_XAC_NHAN': 'CHỜ XÁC NHẬN', 'DA_XAC_NHAN': 'ĐÃ XÁC NHẬN',
+                        'DANG_THUC_HIEN': 'ĐANG CHẠY', 'HOAN_THANH': 'HOÀN THÀNH',
+                        'DA_HUY': 'ĐÃ HỦY', 'BI_TU_CHOI': 'ĐÃ TỪ CHỐI',
+                        'KET_THUC_NGOAI_LE': 'KẾT THÚC NGOẠI LỆ'
+                    } %}
+                    {% if data and data.trang_thai == 'tam_ngung' %}
+                        {% set status_label, status_style = 'TẠM NGƯNG', 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30' %}
+                    {% else %}
+                        {% set status_label = status_labels.get(schedule_status, 'CHƯA XÁC ĐỊNH' if data and data.lich_id else 'CHƯA CÓ LỊCH') %}
+                        {% set status_style = 'bg-green-500/20 text-green-400 border-green-500/30' if schedule_status == 'DANG_THUC_HIEN'
+                            else 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30' if schedule_status in ['CHO_XAC_NHAN', 'DA_XAC_NHAN']
+                            else 'bg-red-500/20 text-red-400 border-red-500/30' if schedule_status in ['DA_HUY', 'BI_TU_CHOI']
+                            else 'bg-slate-800 text-slate-400 border-slate-700' %}
+                    {% endif %}
+                    <span class="ds-badge ds-cabin-shift-badge {{ status_style }}">
+                        <span class="material-icons-round" aria-hidden="true">info</span>
+                        {{ status_label }}
+                    </span>
+                </header>
 
-            <div class="space-y-5">
-
-                <!-- BIEN SO -->
-                <div class="
-                    bg-slate-950/40
-                    p-4
-                    rounded-2xl
-                    border
-                    border-slate-800/60
-                ">
-
-                    <p class="
-                        text-slate-500
-                        text-xs
-                        font-semibold
-                        uppercase
-                        tracking-wider
-                        mb-1
-                    ">
-
-                        Biển số xe
-
-                    </p>
-
-                    <h3 class="
-                        font-mono
-                        text-3xl
-                        font-black
-                        tracking-widest
-                        text-slate-100
-                    ">
-
-                        {{ data.bien_so if data and data.bien_so else 'CHƯA PHÂN XE' }}
-
-                    </h3>
-
-                </div>
-
-
-                <!-- INFO -->
-                <div class="grid grid-cols-2 gap-4">
-
-                    <div class="
-                        bg-slate-950/40
-                        p-4
-                        rounded-2xl
-                        border
-                        border-slate-800/60
-                    ">
-
-                        <p class="
-                            text-slate-500
-                            text-xs
-                            font-semibold
-                            uppercase
-                            tracking-wider
-                            mb-1
-                        ">
-
-                            Lộ trình
-
-                        </p>
-
-                        <h3 class="
-                            text-base
-                            font-bold
-                            text-slate-200
-                            break-words
-                            whitespace-normal
-                            line-clamp-2
-                        ">
-
-                            {{ data.tuyen_duong if data and data.tuyen_duong else 'Trống' }}
-
-                        </h3>
-
+                <dl class="ds-cabin-details">
+                    <div class="ds-cabin-plate">
+                        <dt>Biển số xe</dt>
+                        <dd class="tabular-nums">{{ data.bien_so if data and data.bien_so else 'CHƯA PHÂN XE' }}</dd>
                     </div>
-
-
-                    <div class="
-                        bg-slate-950/40
-                        p-4
-                        rounded-2xl
-                        border
-                        border-slate-800/60
-                    ">
-
-                        <p class="
-                            text-slate-500
-                            text-xs
-                            font-semibold
-                            uppercase
-                            tracking-wider
-                            mb-1
-                        ">
-
-                            Xuất phát
-
-                        </p>
-
-                        <h3 class="
-                            text-base
-                            font-bold
-                            text-slate-200
-                        ">
-
+                    <div>
+                        <dt>Lộ trình</dt>
+                        <dd>{{ data.tuyen_duong if data and data.tuyen_duong else 'Trống' }}</dd>
+                    </div>
+                    <div>
+                        <dt>Xuất phát</dt>
+                        <dd class="tabular-nums">
                             {% if data and data.gio_bat_dau %}
-
                             {{ data.gio_bat_dau.strftime('%H:%M - %d/%m') }}
-
                             {% else %}
-
                             --:--
-
                             {% endif %}
-
-                        </h3>
-
+                        </dd>
                     </div>
+                </dl>
+            </section>
 
+            <section class="ds-card ds-cabin-actions">
+                <h2>Thao tác nhanh trên xe</h2>
+                <div class="ds-cabin-action-links">
+                    <a href="/driver/reports?tai_xe_id={{ tai_xe_id }}" class="ds-btn ds-btn--danger ds-btn--block">
+                        <span class="material-icons-round" aria-hidden="true">report_problem</span>
+                        <span>Báo sự cố</span>
+                    </a>
+                    <a href="/driver/schedules?tai_xe_id={{ tai_xe_id }}" class="ds-btn ds-btn--block">
+                        <span class="material-icons-round" aria-hidden="true">cached</span>
+                        <span>Đổi ca lái</span>
+                    </a>
                 </div>
-
-            </div>
-
+            </section>
         </div>
+    </main>
 
-
-        <!-- QUICK ACTION -->
-        <p class="
-            text-slate-500
-            text-xs
-            font-bold
-            uppercase
-            tracking-wider
-            mb-3
-            px-1
-        ">
-
-            Thao tác nhanh trên xe
-
-        </p>
-
-        <div class="grid grid-cols-2 gap-3">
-
-            <a href="/driver/reports?tai_xe_id={{ tai_xe_id }}" class="
-                p-4
-                rounded-2xl
-                bg-red-600/20
-                border
-                border-red-500/30
-                text-red-400
-                hover:bg-red-600/30
-                transition
-                font-bold
-                flex
-                items-center
-                justify-center
-                gap-2
-                shadow-lg
-            ">
-
-                <span class="material-icons-round text-xl">
-
-                    report_problem
-
-                </span>
-
-                Báo sự cố
-
-            </a>
-
-
-            <a href="/driver/schedules?tai_xe_id={{ tai_xe_id }}" class="
-                p-4
-                rounded-2xl
-                bg-slate-900
-                border
-                border-slate-800
-                text-slate-500
-                font-bold
-                flex
-                items-center
-                justify-center
-                gap-2
-                hover:bg-slate-800
-            ">
-
-                <span class="material-icons-round text-xl">
-
-                    cached
-
-                </span>
-
-                Đổi ca lái
-
-            </a>
-
-        </div>
-
-    </div>
-
-
-{% include 'shared/driver_navigation.html' %}
+    {% include 'shared/driver_navigation.html' %}
 </body>
 </html>
