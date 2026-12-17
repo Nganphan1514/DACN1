@@ -12,7 +12,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { apiRequest } from "../config/api";
-import { COLORS, RADIUS } from "../theme/tokens";
+import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
 
 const TOTAL_SAMPLES = 60;
 const CHUNK_SIZE = 6;
@@ -57,16 +57,18 @@ export default function FaceRegisterScreen({
 
   if (!permission.granted) {
     return (
-      <View style={styles.centerBox}>
-        <Ionicons name="camera-outline" size={44} color={COLORS.primary} style={{ marginBottom: 12 }} />
-        <Text style={styles.title}>Cần quyền truy cập Camera</Text>
-        <Text style={styles.sub}>
-          Quản lý cần mở camera để chụp ảnh chân dung CCCD và thu thập 60 mẫu khuôn mặt tài xế.
-        </Text>
-        <TouchableOpacity style={styles.btn} onPress={requestPermission}>
-          <Text style={styles.btnText}>CẤP QUYỀN CAMERA</Text>
-        </TouchableOpacity>
-      </View>
+      <ScrollView style={styles.container} contentContainerStyle={styles.centerBox}>
+        <View style={styles.permissionCard}>
+          <Ionicons name="camera-outline" size={32} color={COLORS.info} />
+          <Text style={styles.header} accessibilityRole="header">Cần quyền truy cập camera</Text>
+          <Text style={styles.sub}>
+            Quản lý cần mở camera để chụp ảnh chân dung trên CCCD và thu thập 60 mẫu khuôn mặt tài xế.
+          </Text>
+          <TouchableOpacity style={styles.btn} onPress={requestPermission} accessibilityRole="button">
+            <Text style={styles.btnText}>Cấp quyền camera</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
     );
   }
 
@@ -280,17 +282,17 @@ export default function FaceRegisterScreen({
       (stats.removed_outlier || 0);
 
     return (
-      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView style={styles.container} contentContainerStyle={styles.summaryContent}>
         <View style={styles.successBanner}>
           <Ionicons name="checkmark-circle" size={44} color={COLORS.safe} />
-          <Text style={styles.successTitle}>Đăng ký 60 mẫu & Train AI xong!</Text>
+          <Text style={styles.successTitle} accessibilityRole="header">Đã đăng ký khuôn mặt</Text>
           <Text style={styles.driverLabel}>
             Tài xế: {targetDriverName || `#${targetDriverId}`} (ID #{targetDriverId})
           </Text>
         </View>
 
         <View style={styles.summaryCard}>
-          <Text style={styles.cardHeading}>1. Kiểm định Tấm 1 & Đối chiếu CCCD</Text>
+          <Text style={styles.cardHeading} accessibilityRole="header">Kiểm định tấm đầu và đối chiếu CCCD</Text>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryKey}>Tấm 1 (Đủ ngũ quan chính diện)</Text>
             <Text style={[styles.summaryVal, { color: COLORS.safe }]}>✓ ĐẠT CHUẨN</Text>
@@ -304,7 +306,7 @@ export default function FaceRegisterScreen({
         </View>
 
         <View style={styles.summaryCard}>
-          <Text style={styles.cardHeading}>2. Tự động làm sạch dữ liệu (60 tấm)</Text>
+          <Text style={styles.cardHeading} accessibilityRole="header">Làm sạch dữ liệu</Text>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryKey}>Tổng khung hình đã quét</Text>
             <Text style={styles.summaryVal}>{stats.total_received ?? 0} ảnh</Text>
@@ -324,7 +326,7 @@ export default function FaceRegisterScreen({
         </View>
 
         <View style={styles.summaryCard}>
-          <Text style={styles.cardHeading}>3. Huấn luyện AI (128D + LBPH)</Text>
+          <Text style={styles.cardHeading} accessibilityRole="header">Huấn luyện AI (128D + LBPH)</Text>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryKey}>Mô hình LBPH</Text>
             <Text style={[styles.summaryVal, { color: train.trained ? COLORS.safe : COLORS.caution }]}>
@@ -343,8 +345,9 @@ export default function FaceRegisterScreen({
           </View>
         </View>
 
-        <TouchableOpacity style={styles.btn} onPress={() => onDone && onDone()}>
-          <Text style={styles.btnText}>HOÀN TẤT & QUAY LẠI</Text>
+        <TouchableOpacity style={styles.btn} onPress={() => onDone && onDone()} accessibilityRole="button">
+          <Ionicons name="checkmark-outline" size={20} color={COLORS.textPrimary} />
+          <Text style={styles.btnText}>Hoàn tất và quay lại</Text>
         </TouchableOpacity>
       </ScrollView>
     );
@@ -352,138 +355,156 @@ export default function FaceRegisterScreen({
 
   return (
     <View style={styles.container}>
-      {/* HEADER */}
-      <View style={styles.topRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.header}>
-            {step === 1 ? "Bước 1/2: Xác thực ảnh CCCD" : `Bước 2/2: Thu thập ${TOTAL_SAMPLES} mẫu AI`}
-          </Text>
-          <Text style={styles.driverLabel}>
-            Tài xế: {targetDriverName || `#${targetDriverId}`} (ID #{targetDriverId})
-          </Text>
-        </View>
-        <TouchableOpacity
-          style={styles.flipBtn}
-          onPress={() => setFacing((f) => (f === "back" ? "front" : "back"))}
-          disabled={busy}
-        >
-          <Ionicons name="camera-reverse-outline" size={16} color="#f8fafc" />
-          <Text style={styles.flipText}>Đổi cam</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* STEP PILLS */}
-      <View style={styles.stepRow}>
-        <View style={[styles.stepPill, step === 1 && styles.stepPillActive, step > 1 && styles.stepPillDone]}>
-          <Text style={styles.stepPillText}>1. Chụp CCCD</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={14} color={COLORS.textMuted} />
-        <View style={[styles.stepPill, step === 2 && styles.stepPillActive]}>
-          <Text style={styles.stepPillText}>2. 60 mẫu (Tấm 1 ngũ quan)</Text>
-        </View>
-      </View>
-
-      {/* PREVIEW ANH CCCD NEU DA CHUP O BUOC 1 */}
-      {step === 1 && cccdPreview ? (
-        <View style={styles.previewWrap}>
-          <Image source={{ uri: cccdPreview }} style={styles.cccdImg} resizeMode="contain" />
-          <View style={styles.verifiedBadge}>
-            <Ionicons name="shield-checkmark" size={18} color={COLORS.safe} />
-            <Text style={styles.verifiedText}>Đã trích xuất khuôn mặt chân dung từ CCCD</Text>
+      <ScrollView style={styles.body} contentContainerStyle={styles.content} removeClippedSubviews={false}>
+        <View style={styles.topRow}>
+          <View style={styles.heading}>
+            <Text style={styles.header} accessibilityRole="header">
+              {step === 1 ? "Xác thực ảnh CCCD" : `Thu thập ${TOTAL_SAMPLES} mẫu khuôn mặt`}
+            </Text>
+            <Text style={styles.driverLabel}>
+              Tài xế: {targetDriverName || `#${targetDriverId}`} (ID #{targetDriverId})
+            </Text>
           </View>
-          <View style={styles.dualBtnRow}>
-            <TouchableOpacity
-              style={styles.secondaryBtn}
-              onPress={() => {
-                setCccdImage(null);
-                setCccdPreview(null);
-                setStatusText("Đưa mặt trước thẻ CCCD vào khung hình và chụp lại.");
-              }}
-            >
-              <Text style={styles.secondaryBtnText}>Chụp lại CCCD</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.btn, { flex: 1 }]}
-              onPress={() => {
-                setStep(2);
-                setValidCount(0);
-                setRejectedTotal(0);
-                setFirstFramePassed(false);
-                setStatusText(
-                  "Tấm 1/60 BẮT BUỘC nhìn thẳng thấy đủ ngũ quan (mắt, mày, mũi, miệng). Sau đó xoay nhẹ các góc mặt đến đủ 60 tấm."
-                );
-              }}
-            >
-              <Text style={styles.btnText}>TIẾP TỤC CHỤP 60 MẪU →</Text>
-            </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.flipBtn, busy && styles.disabledBtn]}
+            onPress={() => setFacing((f) => (f === "back" ? "front" : "back"))}
+            disabled={busy}
+            accessibilityRole="button"
+          >
+            <Ionicons name="camera-reverse-outline" size={20} color={COLORS.textPrimary} />
+            <Text style={styles.btnText}>Đổi camera</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.stepRow}>
+          <View style={[styles.stepPill, step === 1 && styles.stepPillActive, step > 1 && styles.stepPillDone]}>
+            <Ionicons name={step > 1 ? "checkmark-circle-outline" : "card-outline"} size={18} color={step > 1 ? COLORS.safe : COLORS.info} />
+            <Text style={styles.stepPillText}>1. Xác thực CCCD</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={14} color={COLORS.textMuted} />
+          <View style={[styles.stepPill, step === 2 && styles.stepPillActive]}>
+            <Ionicons name="scan-outline" size={18} color={step === 2 ? COLORS.info : COLORS.textMuted} />
+            <Text style={styles.stepPillText}>2. Thu mẫu</Text>
           </View>
         </View>
-      ) : (
-        <>
-          {/* CAMERA */}
-          <View style={styles.cameraWrap}>
-            <CameraView ref={cameraRef} style={styles.camera} facing={facing} />
-            <View pointerEvents="none" style={styles.overlayGuide}>
-              {step === 1 ? (
-                <View style={styles.cccdFrame}>
-                  <Text style={styles.guideLabel}>ĐẶT MẶT TRƯỚC THẺ CCCD VÀO KHUNG</Text>
-                </View>
-              ) : (
-                <View
-                  style={[
-                    styles.faceOval,
-                    firstFramePassed && { borderColor: COLORS.safe },
-                  ]}
-                />
-              )}
+
+        {/* PREVIEW ANH CCCD NEU DA CHUP O BUOC 1 */}
+        {step === 1 && cccdPreview ? (
+          <View style={styles.previewWrap}>
+            <Image source={{ uri: cccdPreview }} style={styles.cccdImg} resizeMode="contain" />
+            <View style={styles.verifiedBadge}>
+              <Ionicons name="shield-checkmark" size={18} color={COLORS.safe} />
+              <Text style={styles.verifiedText}>Đã trích xuất khuôn mặt chân dung từ CCCD</Text>
             </View>
-
-            {step === 2 && (
-              <View style={styles.counterBadge}>
-                <Text style={styles.counterText}>
-                  {validCount}/{TOTAL_SAMPLES} tấm sạch
-                </Text>
-                {rejectedTotal > 0 && (
-                  <Text style={styles.rejectedMini}>Đã lọc {rejectedTotal} lỗi</Text>
+            <View style={styles.dualBtnRow}>
+              <TouchableOpacity
+                style={styles.secondaryBtn}
+                onPress={() => {
+                  setCccdImage(null);
+                  setCccdPreview(null);
+                  setStatusText("Đưa mặt trước thẻ CCCD vào khung hình và chụp lại.");
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.secondaryBtnText}>Chụp lại CCCD</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.btn, styles.wideBtn]}
+                onPress={() => {
+                  setStep(2);
+                  setValidCount(0);
+                  setRejectedTotal(0);
+                  setFirstFramePassed(false);
+                  setStatusText(
+                    "Tấm 1/60 BẮT BUỘC nhìn thẳng thấy đủ ngũ quan (mắt, mày, mũi, miệng). Sau đó xoay nhẹ các góc mặt đến đủ 60 tấm."
+                  );
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.btnText}>Tiếp tục thu mẫu</Text>
+                <Ionicons name="arrow-forward" size={18} color={COLORS.textPrimary} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          <>
+            <View style={[styles.cameraWrap, step === 2 && firstFramePassed && styles.cameraVerified]}>
+              <CameraView ref={cameraRef} style={styles.camera} facing={facing} />
+              <View pointerEvents="none" style={styles.overlayGuide}>
+                {step === 1 ? (
+                  <View style={styles.cccdFrame} />
+                ) : (
+                  <View
+                    style={[
+                      styles.faceOval,
+                      firstFramePassed && { borderColor: COLORS.safe },
+                    ]}
+                  />
                 )}
               </View>
-            )}
+            </View>
 
-            {step === 2 && cccdPreview && (
-              <View style={styles.miniCccdBox}>
-                <Image source={{ uri: cccdPreview }} style={styles.miniCccdImg} />
-                <Text style={styles.miniCccdLabel}>CCCD ✓</Text>
-              </View>
-            )}
-          </View>
-
-          {/* PROGRESS BAR KHI DANG THU THAP 60 MAU */}
-          {step === 2 && (busy || validCount > 0) && (
-            <View style={{ marginBottom: 8 }}>
-              {phaseLabel ? <Text style={styles.phaseText}>{phaseLabel}</Text> : null}
-              <View style={styles.progressTrack}>
-                <View
-                  style={[
-                    styles.progressFill,
-                    { width: `${Math.min(100, Math.round((validCount / TOTAL_SAMPLES) * 100))}%` },
-                  ]}
-                />
+            <View style={styles.progressCard}>
+              {step === 2 && (
+                <View style={styles.progressHeader}>
+                  <View style={styles.counter}>
+                    <Text style={styles.counterText}>{validCount}/{TOTAL_SAMPLES} mẫu hợp lệ</Text>
+                    {rejectedTotal > 0 && (
+                      <Text style={styles.rejectedMini}>Đã lọc {rejectedTotal} ảnh lỗi</Text>
+                    )}
+                  </View>
+                  {cccdPreview && (
+                    <View style={styles.miniCccdBox}>
+                      <Image source={{ uri: cccdPreview }} style={styles.miniCccdImg} />
+                      <Ionicons name="checkmark-circle-outline" size={16} color={COLORS.safe} />
+                      <Text style={styles.miniCccdLabel}>CCCD</Text>
+                    </View>
+                  )}
+                </View>
+              )}
+              {step === 2 && (busy || validCount > 0) && (
+                <>
+                  <View
+                    style={styles.progressTrack}
+                    accessibilityRole="progressbar"
+                    accessibilityLabel="Số mẫu hợp lệ"
+                    accessibilityValue={{ text: `${validCount} trên ${TOTAL_SAMPLES}` }}
+                  >
+                    <View
+                      style={[
+                        styles.progressFill,
+                        { width: `${Math.min(100, Math.round((validCount / TOTAL_SAMPLES) * 100))}%` },
+                      ]}
+                    />
+                  </View>
+                  {phaseLabel ? <Text style={styles.phaseText}>{phaseLabel}</Text> : null}
+                </>
+              )}
+              <View style={styles.statusRow}>
+                <Ionicons name={step === 1 ? "card-outline" : "scan-outline"} size={20} color={COLORS.info} />
+                <Text style={styles.status}>{statusText}</Text>
               </View>
             </View>
-          )}
-
-          <Text style={styles.status}>{statusText}</Text>
-
+          </>
+        )}
+      </ScrollView>
+      {!(step === 1 && cccdPreview) && (
+        <View style={styles.actions}>
           {step === 1 ? (
             <TouchableOpacity
-              style={[styles.btn, busy && { opacity: 0.65 }]}
+              style={[styles.btn, busy && styles.disabledBtn]}
               onPress={handleCaptureCCCD}
               disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel="Chụp và xác thực ảnh CCCD"
             >
               {busy ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={COLORS.textPrimary} />
               ) : (
-                <Text style={styles.btnText}>CHỤP & XÁC THỰC ẢNH CCCD</Text>
+                <>
+                  <Ionicons name="camera-outline" size={20} color={COLORS.textPrimary} />
+                  <Text style={styles.btnText}>Chụp và xác thực ảnh CCCD</Text>
+                </>
               )}
             </TouchableOpacity>
           ) : (
@@ -494,178 +515,137 @@ export default function FaceRegisterScreen({
                   onPress={() => {
                     cancelRef.current = true;
                   }}
+                  accessibilityRole="button"
                 >
-                  <Text style={styles.cancelBtnText}>Dừng</Text>
+                  <Ionicons name="stop-circle-outline" size={18} color={COLORS.textPrimary} />
+                  <Text style={styles.btnText}>Dừng</Text>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
                   style={styles.secondaryBtn}
                   onPress={() => setStep(1)}
+                  accessibilityRole="button"
                 >
-                  <Text style={styles.secondaryBtnText}>← CCCD</Text>
+                  <Ionicons name="arrow-back" size={18} color={COLORS.textPrimary} />
+                  <Text style={styles.secondaryBtnText}>CCCD</Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity
-                style={[styles.btn, { flex: 1 }, busy && { opacity: 0.75 }]}
+                style={[styles.btn, styles.wideBtn, busy && styles.disabledBtn]}
                 onPress={handleCapture60AndTrain}
                 disabled={busy}
+                accessibilityRole="button"
               >
                 {busy ? (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <ActivityIndicator color="#fff" size="small" />
+                  <>
+                    <ActivityIndicator color={COLORS.textPrimary} size="small" />
                     <Text style={styles.btnText}>
                       {validCount < TOTAL_SAMPLES
-                        ? `ĐANG THU THẬP ${validCount}/${TOTAL_SAMPLES}...`
-                        : "ĐANG LÀM SẠCH & TRAIN AI..."}
+                        ? `Đang thu mẫu ${validCount}/${TOTAL_SAMPLES}…`
+                        : "Đang làm sạch và huấn luyện AI…"}
                     </Text>
-                  </View>
+                  </>
                 ) : (
-                  <Text style={styles.btnText}>BẮT ĐẦU THU THẬP {TOTAL_SAMPLES} MẪU & TRAIN</Text>
+                  <Text style={styles.btnText}>Thu {TOTAL_SAMPLES} mẫu và huấn luyện AI</Text>
                 )}
               </TouchableOpacity>
             </View>
           )}
-        </>
+        </View>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.bgCanvas, padding: 16 },
-  centerBox: {
-    flex: 1,
-    backgroundColor: COLORS.bgCanvas,
-    justifyContent: "center",
+  container: { flex: 1, backgroundColor: COLORS.bgCanvas },
+  body: { flex: 1 },
+  content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, gap: 10 },
+  centerBox: { flexGrow: 1, justifyContent: "center", padding: 16 },
+  permissionCard: {
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: 440,
     alignItems: "center",
-    padding: 24,
+    gap: 12,
+    padding: 20,
+    backgroundColor: COLORS.surfaceCard,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: COLORS.borderElevated,
   },
-  topRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  header: { color: "#fff", fontSize: 18, fontWeight: "800" },
-  driverLabel: { color: "#22d3ee", fontSize: 13, fontWeight: "600", marginTop: 2 },
+  sub: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, textAlign: "center" },
+  topRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  heading: { flexGrow: 1, flexBasis: 144, minWidth: 0 },
+  header: { color: COLORS.textPrimary, fontSize: 22, lineHeight: 30, fontWeight: "800" },
+  driverLabel: { ...TABULAR_NUMS, color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, marginTop: 2 },
   flipBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    backgroundColor: "#1e293b",
-    paddingHorizontal: 11,
+    gap: 6,
+    minHeight: 48,
+    backgroundColor: COLORS.surfaceElevated,
+    paddingHorizontal: 10,
     paddingVertical: 8,
-    borderRadius: 10,
+    borderRadius: RADIUS.button,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: COLORS.borderElevated,
   },
-  flipText: { color: "#f8fafc", fontSize: 12, fontWeight: "700" },
-  stepRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginBottom: 12,
-  },
+  stepRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   stepPill: {
     flex: 1,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: 10,
+    minWidth: 0,
+    minHeight: 42,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 6,
+    padding: 6,
+    borderRadius: RADIUS.input,
     backgroundColor: COLORS.surfaceCard,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
-    alignItems: "center",
   },
-  stepPillActive: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryTint,
-  },
-  stepPillDone: {
-    borderColor: COLORS.safe,
-    backgroundColor: COLORS.safeTint,
-  },
-  stepPillText: { color: COLORS.textPrimary, fontSize: 11, fontWeight: "700" },
-  title: { color: "#fff", fontSize: 20, fontWeight: "800", marginBottom: 10 },
-  sub: { color: "#94a3b8", textAlign: "center", marginBottom: 20, lineHeight: 20 },
+  stepPillActive: { borderColor: COLORS.primary, backgroundColor: COLORS.primaryTint },
+  stepPillDone: { borderColor: COLORS.safe, backgroundColor: COLORS.safeTint },
+  stepPillText: { ...TABULAR_NUMS, color: COLORS.textPrimary, fontSize: 12, lineHeight: 18, fontWeight: "700", flexShrink: 1 },
   cameraWrap: {
-    flex: 1,
-    borderRadius: 22,
+    flexGrow: 1,
+    minHeight: 218,
+    borderRadius: RADIUS.card,
+    backgroundColor: COLORS.surfaceCard,
     overflow: "hidden",
     borderWidth: 2,
-    borderColor: "#06b6d4",
-    marginBottom: 10,
-    position: "relative",
+    borderColor: COLORS.info,
   },
+  cameraVerified: { borderColor: COLORS.safe },
   camera: { flex: 1 },
-  overlayGuide: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+  overlayGuide: { ...StyleSheet.absoluteFillObject, justifyContent: "center", alignItems: "center" },
   cccdFrame: {
-    width: "88%",
+    width: "80%",
+    maxWidth: 300,
     aspectRatio: 1.58,
-    borderRadius: 14,
+    borderRadius: RADIUS.input,
     borderWidth: 2,
     borderStyle: "dashed",
-    borderColor: "#38bdf8",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    paddingBottom: 10,
-    backgroundColor: "rgba(2,6,23,0.12)",
-  },
-  guideLabel: {
-    color: "#e0f2fe",
-    fontSize: 11,
-    fontWeight: "800",
-    backgroundColor: "rgba(2,6,23,0.65)",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
+    borderColor: COLORS.info,
   },
   faceOval: {
-    width: 210,
-    height: 270,
-    borderRadius: 120,
-    borderWidth: 2.5,
-    borderColor: "#22d3ee",
+    height: "74%",
+    maxHeight: 310,
+    maxWidth: "68%",
+    aspectRatio: 0.76,
+    borderRadius: RADIUS.pill,
+    borderWidth: 2,
+    borderColor: COLORS.info,
     borderStyle: "dashed",
   },
-  counterBadge: {
-    position: "absolute",
-    top: 12,
-    left: 12,
-    backgroundColor: "rgba(2,6,23,0.82)",
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-  },
-  counterText: { color: "#fff", fontSize: 12, fontWeight: "800" },
-  rejectedMini: { color: COLORS.caution, fontSize: 10, fontWeight: "700", marginTop: 1 },
-  miniCccdBox: {
-    position: "absolute",
-    top: 12,
-    right: 12,
-    backgroundColor: "rgba(2,6,23,0.82)",
-    borderRadius: 10,
-    padding: 4,
-    borderWidth: 1,
-    borderColor: COLORS.safe,
-    alignItems: "center",
-  },
-  miniCccdImg: { width: 52, height: 64, borderRadius: 6 },
-  miniCccdLabel: { color: COLORS.safe, fontSize: 10, fontWeight: "800", marginTop: 2 },
-  previewWrap: {
-    flex: 1,
-    justifyContent: "space-between",
-    gap: 14,
-  },
+  previewWrap: { flexGrow: 1, gap: 10 },
   cccdImg: {
-    flex: 1,
+    flexGrow: 1,
+    minHeight: 210,
     width: "100%",
-    borderRadius: 18,
+    borderRadius: RADIUS.card,
     backgroundColor: COLORS.surfaceCard,
     borderWidth: 1,
     borderColor: COLORS.safe,
@@ -673,84 +653,106 @@ const styles = StyleSheet.create({
   verifiedBadge: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
     gap: 8,
-    padding: 12,
-    borderRadius: 12,
+    padding: 10,
+    borderRadius: RADIUS.input,
     backgroundColor: COLORS.safeTint,
     borderWidth: 1,
     borderColor: COLORS.safe,
   },
-  verifiedText: { color: COLORS.safe, fontWeight: "700", fontSize: 13 },
-  phaseText: { color: COLORS.primary, fontSize: 12, fontWeight: "700", marginBottom: 4, textAlign: "center" },
-  progressTrack: {
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: COLORS.surfaceCard,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    backgroundColor: COLORS.safe,
-  },
-  status: {
-    color: "#cbd5e1",
-    textAlign: "center",
-    marginBottom: 10,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  dualBtnRow: { flexDirection: "row", gap: 10 },
-  secondaryBtn: {
+  verifiedText: { color: COLORS.safe, fontWeight: "700", fontSize: 14, lineHeight: 20, flexShrink: 1 },
+  progressCard: {
+    padding: 12,
+    gap: 8,
+    borderRadius: RADIUS.card,
     backgroundColor: COLORS.surfaceCard,
     borderWidth: 1,
     borderColor: COLORS.borderElevated,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 15,
+  },
+  progressHeader: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  counter: { flexGrow: 1, flexBasis: 130, minWidth: 0 },
+  counterText: { ...TABULAR_NUMS, color: COLORS.textPrimary, fontSize: 18, lineHeight: 26, fontWeight: "800" },
+  rejectedMini: { ...TABULAR_NUMS, color: COLORS.caution, fontSize: 14, lineHeight: 20, marginTop: 2 },
+  miniCccdBox: {
+    flexDirection: "row",
+    backgroundColor: COLORS.safeTint,
+    borderRadius: RADIUS.small,
+    padding: 4,
+    gap: 5,
+    alignItems: "center",
+  },
+  miniCccdImg: { width: 26, height: 32, borderRadius: 4 },
+  miniCccdLabel: { color: COLORS.safe, fontSize: 12, lineHeight: 18, fontWeight: "700" },
+  phaseText: { ...TABULAR_NUMS, color: COLORS.info, fontSize: 14, lineHeight: 20, fontWeight: "700" },
+  progressTrack: { height: 8, borderRadius: RADIUS.pill, backgroundColor: COLORS.surfaceElevated, overflow: "hidden" },
+  progressFill: { height: "100%", backgroundColor: COLORS.safe, borderRadius: RADIUS.pill },
+  statusRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  status: { ...TABULAR_NUMS, color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, flex: 1 },
+  actions: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 12,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.borderSubtle,
+  },
+  dualBtnRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  secondaryBtn: {
+    minHeight: 48,
+    flexDirection: "row",
+    gap: 6,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderControl,
+    borderRadius: RADIUS.button,
+    padding: 10,
     justifyContent: "center",
     alignItems: "center",
   },
-  secondaryBtnText: { color: COLORS.textSecondary, fontWeight: "700", fontSize: 13 },
+  secondaryBtnText: { color: COLORS.textSecondary, fontWeight: "700", fontSize: 14, lineHeight: 20, flexShrink: 1 },
   cancelBtn: {
+    minHeight: 48,
+    flexDirection: "row",
+    gap: 6,
     backgroundColor: COLORS.dangerDark,
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 15,
+    borderRadius: RADIUS.button,
+    padding: 10,
     justifyContent: "center",
     alignItems: "center",
   },
-  cancelBtnText: { color: "#fff", fontWeight: "800", fontSize: 13 },
   btn: {
-    backgroundColor: "#0891b2",
-    borderRadius: 14,
-    paddingVertical: 15,
-    paddingHorizontal: 16,
+    minHeight: 48,
+    flexDirection: "row",
+    gap: 8,
+    backgroundColor: COLORS.primaryDark,
+    borderRadius: RADIUS.button,
+    padding: 10,
     alignItems: "center",
     justifyContent: "center",
   },
-  btnText: { color: "#fff", fontWeight: "800", fontSize: 12.5, letterSpacing: 0.3 },
+  wideBtn: { flexGrow: 1, flexBasis: 140 },
+  disabledBtn: { opacity: 0.68 },
+  btnText: { ...TABULAR_NUMS, color: COLORS.textPrimary, fontWeight: "700", fontSize: 14, lineHeight: 20, textAlign: "center", flexShrink: 1 },
+  summaryContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24, gap: 12 },
   successBanner: {
     alignItems: "center",
     backgroundColor: COLORS.safeTint,
     borderWidth: 1,
     borderColor: COLORS.safe,
     borderRadius: RADIUS.card,
-    padding: 18,
-    marginBottom: 14,
+    padding: 16,
+    gap: 4,
   },
-  successTitle: { color: "#fff", fontSize: 18, fontWeight: "800", marginTop: 8 },
+  successTitle: { color: COLORS.textPrimary, fontSize: 22, lineHeight: 30, fontWeight: "800", textAlign: "center" },
   summaryCard: {
     backgroundColor: COLORS.surfaceCard,
     borderRadius: RADIUS.card,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
-    padding: 15,
-    marginBottom: 12,
+    padding: 14,
     gap: 8,
   },
-  cardHeading: { color: COLORS.primary, fontSize: 13, fontWeight: "800", marginBottom: 4 },
-  summaryRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  summaryKey: { color: COLORS.textSecondary, fontSize: 13 },
-  summaryVal: { color: COLORS.textPrimary, fontSize: 13, fontWeight: "800" },
+  cardHeading: { color: COLORS.info, fontSize: 16, lineHeight: 24, fontWeight: "800" },
+  summaryRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 6 },
+  summaryKey: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, flexShrink: 1 },
+  summaryVal: { ...TABULAR_NUMS, color: COLORS.textPrimary, fontSize: 14, lineHeight: 20, fontWeight: "800", flexShrink: 1 },
 });

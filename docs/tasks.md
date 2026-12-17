@@ -162,28 +162,32 @@ Trong 17 trang, `auth/login.html` và `admin/dashboard.html` chỉ dùng CSS chu
 ---
 
 ## Giai đoạn 6 — Giao diện 12 Màn hình Mobile (`mobile/src/screens/`)
-- [ ] **T6.1 — Nhóm Xác thực & Cá nhân:**
+- [x] **T6.1 — Nhóm Xác thực & Cá nhân:**
   - `LoginScreen.js`: Nâng cấp hero logo/thương hiệu, input username/password, nút cấu hình Server URL + sheet kiểm tra kết nối.
   - `ProfileScreen.js`: Làm đẹp avatar/header hồ sơ, danh sách thông tin tài khoản, nút đăng xuất qua `BottomSheet`.
-- [ ] **T6.2 — Nhóm Tài xế (Driver Flow):**
+- [x] **T6.2 — Nhóm Tài xế (Driver Flow):**
   - `DashboardScreen.js`: Trau chuốt Cabin Header (nút Thông báo + Báo sự cố SOS), thẻ trạng thái Camera & Khuôn mặt, nút mở AI Cam dự phòng, `NearbyRestStopsCard`, và banner cảnh báo buồn ngủ.
   - `SchedulesScreen.js`: Làm đẹp card chuyến đang chạy, `SlideToConfirm` khởi hành/kết thúc, Mini Stepper 3 bước, và giao diện Drawer/Sheet Checklist 6 mục / Đổi lịch.
   - `ViolationsScreen.js`: Làm đẹp danh sách vi phạm, modal/lightbox ảnh bằng chứng, sheet gửi khiếu nại & timeline trạng thái.
   - `ReportsScreen.js` & `NotificationsScreen.js`: Đồng bộ card, badge trạng thái, form gửi báo cáo, empty & skeleton states.
-- [ ] **T6.3 — Nhóm Camera AI (Full-screen Flows):**
+- [x] **T6.3 — Nhóm Camera AI (Full-screen Flows):**
   - `MonitorScreen.js`: Làm đẹp HUD giám sát AI trên camera điện thoại (chỉ số EAR/MAR/trạng thái rõ nét, không che mặt).
   - `FaceRecognizeScreen.js` & `FaceRegisterScreen.js`: Làm đẹp khung hướng dẫn khuôn mặt/CCCD, progress indicator thu thập mẫu, nút điều khiển rõ ràng trong điều kiện ánh sáng cabin.
-- [ ] **T6.4 — Nhóm Quản trị trên Mobile:**
+- [x] **T6.4 — Nhóm Quản trị trên Mobile:**
   - `AdminDriversScreen.js` & `AdminOpsScreen.js`: Làm đẹp thẻ tài xế, thẻ điều hành/xử lý sự cố, bộ lọc nhanh, giữ nguyên hoàn toàn kiểm tra `AuthContext.hasPermission()`.
+
+**Kiểm tra Giai đoạn 6 (17/12/2026).** Đã đối chiếu thay đổi trên 12 màn hình và hai component dùng chung. Các hook, callback, quyền truy cập, cấu hình camera và ngưỡng kéo được giữ nguyên. Đã kiểm tra các trạng thái camera, quét CCCD và nút quản trị theo quyền bằng dữ liệu mô phỏng. Expo xuất bundle Android thành công. Báo cáo và Thông báo vẫn truy cập từ Cabin qua bảng trượt theo điều hướng hiện có. Chưa kiểm tra trực tiếp trên thiết bị Android hoặc iOS.
 
 ---
 
 ## Giai đoạn 7 — Kiểm thử Hồi quy & Nghiệm thu Giao diện
 - [ ] **T7.1 — Kiểm tra phạm vi thay đổi (`git diff`):**
   - Xác nhận không có thay đổi nào trong `backend/routes/`, `backend/middleware/`, `database/`, `core/`, `detection/`, `face_auth/`, `alerts/`, `services/`, `tests/`, `main.py`, `mobile/src/config/`, `mobile/src/context/`, `mobile/src/services/`, `mobile/src/utils/`.
-- [ ] **T7.2 — Chạy lại toàn bộ test tự động:**
+  - Phần triển khai Giai đoạn 6 chỉ sửa 12 màn hình và hai component giao diện Mobile. So với `origin/main`, nhánh vẫn có thay đổi trong `backend/routes/admin_routes.py`, `backend/routes/dashboard_routes.py` và `database/mysql_service.py` từ commit `b4b7d2b`. Tiêu chí trên toàn nhánh chưa đạt.
+- [x] **T7.2 — Chạy lại toàn bộ test tự động:**
   - `.\venv\Scripts\python.exe -m pytest -q --tb=short` → phải đạt 100%.
   - `cd mobile; npm test` → phải đạt 100%.
+  - Chạy lại ngày 17/12/2026 sau khi hoàn tất Giai đoạn 6. Python đạt **70/70 ca**, Mobile đạt **4/4 ca**. Phiên chạy Python đặt `PYTHON_DOTENV_DISABLED=1` và bỏ `DATABASE_URL` như khi chạy kiểm thử baseline.
 - [ ] **T7.3 — Kiểm tra trực quan & Responsive thực tế:**
   - Web: Mở bằng `run_web.bat`, kiểm tra các trang Auth, Admin (7 trang), Driver (8 trang) ở các kích thước `375px` (Mobile), `768px` (Tablet), `1280px` và `1440px` (Desktop). Kiểm tra Console trình duyệt không phát sinh lỗi JS (`ReferenceError`, `null.addEventListener`, v.v.).
   - Mobile: Mở bằng `run_expo.bat`, kiểm tra luồng đăng nhập Admin & Tài xế, điều hướng 4 tab, các BottomSheet, Lightbox và không bị lệch Safe Area.

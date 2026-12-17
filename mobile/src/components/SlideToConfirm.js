@@ -64,7 +64,7 @@ export default function SlideToConfirm({
         <Text style={styles.label} numberOfLines={2}>
           {label}
         </Text>
-        <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+        <Ionicons name="chevron-forward-circle-outline" size={20} color={COLORS.textMuted} />
       </View>
       <Animated.View
         {...panResponder.current.panHandlers}
@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
   track: {
     height: THUMB_SIZE + PADDING * 2,
     borderRadius: RADIUS.button,
-    backgroundColor: COLORS.surfaceElevated,
+    backgroundColor: COLORS.bgCanvas,
     borderWidth: 1,
     justifyContent: "center",
     padding: PADDING,
@@ -105,14 +105,14 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: "center",
     color: COLORS.textPrimary,
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 14,
+    lineHeight: 18,
     fontWeight: "700",
   },
   thumb: {
     width: THUMB_SIZE,
     height: THUMB_SIZE,
-    borderRadius: RADIUS.small,
+    borderRadius: RADIUS.input,
     justifyContent: "center",
     alignItems: "center",
   },

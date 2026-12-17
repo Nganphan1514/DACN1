@@ -11,9 +11,12 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
+import SkeletonCard from "../components/SkeletonCard";
+import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
 import FaceRegisterScreen from "./FaceRegisterScreen";
 import FaceRecognizeScreen from "./FaceRecognizeScreen";
 
@@ -212,9 +215,10 @@ export default function AdminDriversScreen() {
   // 1. MAN HINH DANG KY KHUON MAT CHO TAI XE DUOC CHON
   if (mode === "register_face" && selectedDriver) {
     return (
-      <View style={{ flex: 1, backgroundColor: "#020617" }}>
-        <TouchableOpacity style={styles.backBar} onPress={() => setMode("list")}>
-          <Text style={styles.backText}>← Quay lại danh sách tài xế</Text>
+      <View style={styles.root}>
+        <TouchableOpacity style={styles.backBar} onPress={() => setMode("list")} accessibilityRole="button">
+          <Ionicons name="arrow-back" size={20} color={COLORS.info} />
+          <Text style={styles.backText}>Danh sách tài xế</Text>
         </TouchableOpacity>
         <FaceRegisterScreen
           targetDriverId={selectedDriver.id}
@@ -231,9 +235,10 @@ export default function AdminDriversScreen() {
   // 1B. MAN HINH NHAN DIEN KHUON MAT TAI XE AI (GIONG TREN LAPTOP)
   if (mode === "recognize_face") {
     return (
-      <View style={{ flex: 1, backgroundColor: "#020617" }}>
-        <TouchableOpacity style={styles.backBar} onPress={() => setMode("list")}>
-          <Text style={styles.backText}>← Quay lại danh sách tài xế</Text>
+      <View style={styles.root}>
+        <TouchableOpacity style={styles.backBar} onPress={() => setMode("list")} accessibilityRole="button">
+          <Ionicons name="arrow-back" size={20} color={COLORS.info} />
+          <Text style={styles.backText}>Danh sách tài xế</Text>
         </TouchableOpacity>
         <FaceRecognizeScreen />
       </View>
@@ -243,109 +248,146 @@ export default function AdminDriversScreen() {
   // 2. MAN HINH QUET QR CAN CUOC CONG DAN (CCCD)
   if (mode === "scan_cccd") {
     return (
-      <View style={styles.container}>
-        <TouchableOpacity style={styles.backBarInline} onPress={() => setMode("create")}>
-          <Text style={styles.backText}>← Quay lại form đăng ký</Text>
+      <ScrollView style={styles.root} contentContainerStyle={styles.pageContent} removeClippedSubviews={false}>
+        <TouchableOpacity style={styles.backBar} onPress={() => setMode("create")} accessibilityRole="button">
+          <Ionicons name="arrow-back" size={20} color={COLORS.info} />
+          <Text style={styles.backText}>Quay lại biểu mẫu</Text>
         </TouchableOpacity>
-        <Text style={styles.header}>Quét QR Căn cước công dân</Text>
-        <Text style={styles.sub}>
-          Hướng camera vào mã QR nhỏ ở góc trên bên phải mặt trước thẻ CCCD gắn chip.
-        </Text>
+        <Text style={styles.header} accessibilityRole="header">Quét QR căn cước công dân</Text>
         <View style={styles.scannerBox}>
           <CameraView
-            style={{ flex: 1 }}
+            style={styles.camera}
             facing="back"
             barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
             onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
           />
+          <View style={styles.scannerOverlay} pointerEvents="none">
+            <View style={styles.qrGuide} />
+          </View>
         </View>
-      </View>
+        <View style={styles.scannerHint}>
+          <Ionicons name="qr-code-outline" size={20} color={COLORS.info} />
+          <Text style={styles.sub}>
+            Đưa mã QR ở góc trên bên phải mặt trước thẻ CCCD vào khung.
+          </Text>
+        </View>
+      </ScrollView>
     );
   }
 
   // 3. MAN HINH FORM TAO TAI KHOAN TAI XE (CO QUET QR CCCD)
   if (mode === "create") {
     return (
-      <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
-        <TouchableOpacity style={styles.backBarInline} onPress={() => setMode("list")}>
-          <Text style={styles.backText}>← Quay lại danh sách tài xế</Text>
+      <ScrollView style={styles.root} contentContainerStyle={styles.pageContent}>
+        <TouchableOpacity style={styles.backBar} onPress={() => setMode("list")} accessibilityRole="button">
+          <Ionicons name="arrow-back" size={20} color={COLORS.info} />
+          <Text style={styles.backText}>Danh sách tài xế</Text>
         </TouchableOpacity>
 
-        <Text style={styles.header}>Tạo tài khoản tài xế</Text>
+        <Text style={styles.header} accessibilityRole="header">Tạo tài khoản tài xế</Text>
 
-        <TouchableOpacity style={styles.scanBtn} onPress={openCccdScanner}>
-          <Text style={styles.scanBtnText}>📷 QUÉT QR CĂN CƯỚC CÔNG DÂN (CCCD)</Text>
-        </TouchableOpacity>
+        <View style={styles.card}>
+          <Text style={styles.name} accessibilityRole="header">Thông tin tài xế</Text>
+          <TouchableOpacity style={[styles.button, styles.secondaryButton]} onPress={openCccdScanner} accessibilityRole="button">
+            <Ionicons name="qr-code-outline" size={20} color={COLORS.info} />
+            <Text style={styles.secondaryText}>Quét mã QR trên CCCD</Text>
+          </TouchableOpacity>
+          {soCccd ? (
+            <View style={styles.cccdBadge}>
+              <Ionicons name="checkmark-circle-outline" size={18} color={COLORS.safe} />
+              <Text style={styles.cccdTag}>Số CCCD đã quét: {soCccd}</Text>
+            </View>
+          ) : null}
 
-        {soCccd ? (
-          <Text style={styles.cccdTag}>Số CCCD đã quét: {soCccd}</Text>
-        ) : null}
+          <View style={styles.field}>
+            <Text style={styles.label}>Họ và tên *</Text>
+            <TextInput
+              style={styles.input}
+              accessibilityLabel="Họ và tên, bắt buộc"
+              placeholder="Tự điền khi quét CCCD hoặc nhập tay"
+              placeholderTextColor={COLORS.textMuted}
+              value={hoTen}
+              onChangeText={setHoTen}
+            />
+          </View>
+          <View style={styles.field}>
+            <Text style={styles.label}>Địa chỉ thường trú</Text>
+            <TextInput
+              style={styles.input}
+              accessibilityLabel="Địa chỉ thường trú"
+              placeholder="Tự điền khi quét CCCD"
+              placeholderTextColor={COLORS.textMuted}
+              value={diaChi}
+              onChangeText={setDiaChi}
+            />
+          </View>
+          <View style={styles.field}>
+            <Text style={styles.label}>Số điện thoại</Text>
+            <TextInput
+              style={[styles.input, TABULAR_NUMS]}
+              accessibilityLabel="Số điện thoại"
+              placeholder="0905xxxxxx"
+              placeholderTextColor={COLORS.textMuted}
+              keyboardType="phone-pad"
+              value={soDienThoai}
+              onChangeText={setSoDienThoai}
+            />
+          </View>
+          <View style={styles.field}>
+            <Text style={styles.label}>Số giấy phép lái xe (GPLX)</Text>
+            <TextInput
+              style={[styles.input, TABULAR_NUMS]}
+              accessibilityLabel="Số giấy phép lái xe"
+              placeholder="Ví dụ GPLX006"
+              placeholderTextColor={COLORS.textMuted}
+              value={soGplx}
+              onChangeText={setSoGplx}
+            />
+          </View>
+        </View>
 
-        <Text style={styles.label}>HỌ VÀ TÊN *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Tự điền khi quét CCCD hoặc nhập tay"
-          placeholderTextColor="#64748b"
-          value={hoTen}
-          onChangeText={setHoTen}
-        />
-
-        <Text style={styles.label}>ĐỊA CHỈ THƯỜNG TRÚ</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Tự điền khi quét CCCD"
-          placeholderTextColor="#64748b"
-          value={diaChi}
-          onChangeText={setDiaChi}
-        />
-
-        <Text style={styles.label}>SỐ ĐIỆN THOẠI</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="0905xxxxxx"
-          placeholderTextColor="#64748b"
-          keyboardType="phone-pad"
-          value={soDienThoai}
-          onChangeText={setSoDienThoai}
-        />
-
-        <Text style={styles.label}>SỐ GIẤY PHÉP LÁI XE (GPLX)</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="VD: GPLX006"
-          placeholderTextColor="#64748b"
-          value={soGplx}
-          onChangeText={setSoGplx}
-        />
-
-        <Text style={styles.label}>TÊN ĐĂNG NHẬP *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="VD: taixe06"
-          placeholderTextColor="#64748b"
-          autoCapitalize="none"
-          value={tenDangNhap}
-          onChangeText={setTenDangNhap}
-        />
-
-        <Text style={styles.label}>MẬT KHẨU ĐĂNG NHẬP *</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Mật khẩu ban đầu"
-          placeholderTextColor="#64748b"
-          value={matKhau}
-          onChangeText={setMatKhau}
-        />
+        <View style={styles.card}>
+          <Text style={styles.name} accessibilityRole="header">Thông tin đăng nhập</Text>
+          <View style={styles.field}>
+            <Text style={styles.label}>Tên đăng nhập *</Text>
+            <TextInput
+              style={styles.input}
+              accessibilityLabel="Tên đăng nhập, bắt buộc"
+              placeholder="Ví dụ taixe06"
+              placeholderTextColor={COLORS.textMuted}
+              autoCapitalize="none"
+              value={tenDangNhap}
+              onChangeText={setTenDangNhap}
+            />
+          </View>
+          <View style={styles.field}>
+            <Text style={styles.label}>Mật khẩu đăng nhập *</Text>
+            <TextInput
+              style={styles.input}
+              accessibilityLabel="Mật khẩu đăng nhập, bắt buộc"
+              placeholder="Mật khẩu ban đầu"
+              placeholderTextColor={COLORS.textMuted}
+              value={matKhau}
+              onChangeText={setMatKhau}
+            />
+          </View>
+        </View>
 
         <TouchableOpacity
-          style={[styles.createBtn, submitting && { opacity: 0.65 }]}
+          style={[styles.button, styles.primaryButton, submitting && styles.busyButton]}
           onPress={handleCreateDriver}
           disabled={submitting}
+          accessibilityRole="button"
+          accessibilityLabel="Tạo tài khoản tài xế"
+          accessibilityState={{ busy: submitting, disabled: submitting }}
         >
           {submitting ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={COLORS.textPrimary} />
           ) : (
-            <Text style={styles.createBtnText}>TẠO TÀI KHOẢN TÀI XẾ</Text>
+            <>
+              <Ionicons name="person-add-outline" size={20} color={COLORS.textPrimary} />
+              <Text style={styles.buttonText}>Tạo tài khoản tài xế</Text>
+            </>
           )}
         </TouchableOpacity>
       </ScrollView>
@@ -354,73 +396,112 @@ export default function AdminDriversScreen() {
 
   // 4. DANH SACH TAI XE (QUAN LY)
   return (
-    <View style={styles.container}>
-      <View style={styles.topRow}>
-        <Text style={styles.header}>Quản lý Tài xế</Text>
-        {canWriteDriver && (
-          <TouchableOpacity
-            style={styles.addBtn}
-            onPress={() => {
-              resetForm();
-              setMode("create");
-            }}
-          >
-            <Text style={styles.addBtnText}>+ Thêm / Quét CCCD</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {canRegisterFace && (
-        <View style={styles.aiToolsRow}>
-          <TouchableOpacity
-            style={styles.recognizeBtn}
-            onPress={() => setMode("recognize_face")}
-          >
-            <Text style={styles.aiToolBtnText}>🔍 Nhận diện khuôn mặt AI</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.retrainBtn, retraining && { opacity: 0.65 }]}
-            onPress={handleCleanAndRetrainAI}
-            disabled={retraining}
-          >
-            {retraining ? (
-              <ActivityIndicator size="small" color="#fff" />
-            ) : (
-              <Text style={styles.aiToolBtnText}>✨ Làm sạch & Train AI</Text>
-            )}
-          </TouchableOpacity>
-        </View>
-      )}
-
+    <View style={styles.root}>
       <FlatList
         data={drivers}
         keyExtractor={(item, idx) => String(item.id || idx)}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={loadDrivers} tintColor="#22d3ee" />
+          <RefreshControl refreshing={refreshing} onRefresh={loadDrivers} tintColor={COLORS.primary} />
         }
-        contentContainerStyle={{ gap: 12, paddingBottom: 30 }}
-        ListEmptyComponent={<Text style={styles.empty}>Chưa có tài xế nào.</Text>}
+        contentContainerStyle={styles.pageContent}
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            <View style={styles.topRow}>
+              <Text style={styles.header} accessibilityRole="header">Quản lý tài xế</Text>
+              {canWriteDriver && (
+                <TouchableOpacity
+                  style={[styles.button, styles.primaryButton]}
+                  onPress={() => {
+                    resetForm();
+                    setMode("create");
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="person-add-outline" size={18} color={COLORS.textPrimary} />
+                  <Text style={styles.buttonText}>Thêm tài xế</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {canRegisterFace && (
+              <View style={styles.card}>
+                <Text style={styles.name} accessibilityRole="header">Công cụ khuôn mặt</Text>
+                <View style={styles.aiToolsRow}>
+                  <TouchableOpacity
+                    style={[styles.button, styles.secondaryButton, styles.aiTool]}
+                    onPress={() => setMode("recognize_face")}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="scan-outline" size={18} color={COLORS.info} />
+                    <Text style={styles.secondaryText}>Nhận diện khuôn mặt AI</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.button, styles.secondaryButton, styles.aiTool, retraining && styles.busyButton]}
+                    onPress={handleCleanAndRetrainAI}
+                    disabled={retraining}
+                    accessibilityRole="button"
+                    accessibilityState={{ busy: retraining, disabled: retraining }}
+                  >
+                    {retraining ? (
+                      <ActivityIndicator size="small" color={COLORS.info} />
+                    ) : (
+                      <Ionicons name="refresh-outline" size={18} color={COLORS.info} />
+                    )}
+                    <Text style={styles.secondaryText}>{retraining ? "Đang huấn luyện AI…" : "Làm sạch và huấn luyện AI"}</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+          </View>
+        }
+        ListEmptyComponent={refreshing ? (
+          <View style={styles.listHeader}>
+            <SkeletonCard height={140} />
+            <SkeletonCard height={140} />
+          </View>
+        ) : (
+          <View style={styles.empty}>
+            <Ionicons name="people-outline" size={32} color={COLORS.textMuted} />
+            <Text style={styles.emptyText}>Chưa có tài xế nào.</Text>
+          </View>
+        )}
         renderItem={({ item }) => (
           <View style={styles.card}>
             <View style={styles.cardTop}>
-              <View style={{ flex: 1 }}>
+              <View style={styles.avatar}>
+                <Ionicons name="person-outline" size={22} color={COLORS.info} />
+              </View>
+              <View style={styles.identity}>
                 <Text style={styles.name}>{item.ho_ten || `Tài xế #${item.id}`}</Text>
-                <Text style={styles.meta}>
-                  ID #{item.id} • SĐT: {item.so_dien_thoai || "Chưa có"} • GPLX: {item.so_gplx_masked || item.so_gplx || "Chưa có"}
-                </Text>
+                <Text style={styles.driverId}>ID #{item.id}</Text>
+              </View>
+            </View>
+            <View style={styles.driverDetails}>
+              <View style={styles.detailRow}>
+                <Ionicons name="call-outline" size={18} color={COLORS.textMuted} />
+                <Text style={styles.meta}>SĐT: {item.so_dien_thoai || "Chưa có"}</Text>
+              </View>
+              <View style={styles.detailRow}>
+                <Ionicons name="card-outline" size={18} color={COLORS.textMuted} />
+                <Text style={styles.meta}>GPLX: {item.so_gplx_masked || item.so_gplx || "Chưa có"}</Text>
+              </View>
+              <View style={styles.detailRow}>
+                <Ionicons name="location-outline" size={18} color={COLORS.textMuted} />
                 <Text style={styles.meta}>Địa chỉ: {item.dia_chi || "Chưa cập nhật"}</Text>
               </View>
             </View>
 
             {canRegisterFace && (
               <TouchableOpacity
-                style={styles.faceBtn}
+                style={[styles.button, styles.secondaryButton]}
                 onPress={() => {
                   setSelectedDriver({ id: item.id, ho_ten: item.ho_ten });
                   setMode("register_face");
                 }}
+                accessibilityRole="button"
               >
-                <Text style={styles.faceBtnText}>📷 Đăng ký khuôn mặt + Xác thực CCCD</Text>
+                <Ionicons name="scan-outline" size={20} color={COLORS.info} />
+                <Text style={styles.secondaryText}>Đăng ký khuôn mặt và xác thực CCCD</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -431,102 +512,134 @@ export default function AdminDriversScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#020617", padding: 16 },
-  topRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 14,
+  root: { flex: 1, backgroundColor: COLORS.bgCanvas },
+  pageContent: {
+    flexGrow: 1,
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: 680,
+    paddingHorizontal: 16,
+    paddingTop: 20,
+    paddingBottom: 28,
+    gap: 12,
   },
-  backBar: { paddingTop: 14, paddingHorizontal: 16, paddingBottom: 4 },
-  backBarInline: { marginBottom: 10 },
-  backText: { color: "#22d3ee", fontWeight: "700", fontSize: 14 },
-  header: { color: "#fff", fontSize: 22, fontWeight: "800" },
-  sub: { color: "#94a3b8", fontSize: 13, marginTop: 6, marginBottom: 14 },
-  addBtn: {
-    backgroundColor: "#2563eb",
+  topRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 },
+  listHeader: { gap: 12 },
+  backBar: {
+    minHeight: 48,
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  backText: { color: COLORS.info, fontWeight: "700", fontSize: 14, lineHeight: 20, flexShrink: 1 },
+  header: { color: COLORS.textPrimary, fontSize: 28, lineHeight: 36, fontWeight: "800", flexShrink: 1 },
+  sub: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, flex: 1 },
+  button: {
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
     paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 12,
+    paddingVertical: 10,
+    borderRadius: RADIUS.button,
   },
-  addBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
-  aiToolsRow: {
+  primaryButton: { backgroundColor: COLORS.primaryDark },
+  secondaryButton: {
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderElevated,
+  },
+  buttonText: { color: COLORS.textPrimary, fontWeight: "700", fontSize: 14, lineHeight: 20, textAlign: "center", flexShrink: 1 },
+  secondaryText: { color: COLORS.info, fontWeight: "700", fontSize: 14, lineHeight: 20, textAlign: "center", flexShrink: 1 },
+  busyButton: { opacity: 0.68 },
+  aiToolsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  aiTool: { flexGrow: 1, flexBasis: 140 },
+  cccdBadge: {
     flexDirection: "row",
-    gap: 10,
-    marginBottom: 14,
-  },
-  recognizeBtn: {
-    flex: 1.15,
-    backgroundColor: "#0e7490",
-    paddingVertical: 11,
-    paddingHorizontal: 10,
-    borderRadius: 12,
     alignItems: "center",
-    justifyContent: "center",
+    alignSelf: "flex-start",
+    gap: 8,
+    padding: 8,
+    borderRadius: RADIUS.small,
+    backgroundColor: COLORS.safeTint,
   },
-  retrainBtn: {
-    flex: 1,
-    backgroundColor: "#1d4ed8",
-    paddingVertical: 11,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  aiToolBtnText: { color: "#fff", fontWeight: "800", fontSize: 12 },
-  scanBtn: {
-    backgroundColor: "#0891b2",
-    borderRadius: 14,
-    padding: 15,
-    alignItems: "center",
-    marginTop: 12,
-    marginBottom: 10,
-  },
-  scanBtnText: { color: "#fff", fontWeight: "800", fontSize: 13 },
-  cccdTag: { color: "#34d399", fontWeight: "700", fontSize: 13, marginBottom: 6 },
+  cccdTag: { ...TABULAR_NUMS, color: COLORS.safe, fontWeight: "700", fontSize: 14, lineHeight: 20, flexShrink: 1 },
   scannerBox: {
-    flex: 1,
-    borderRadius: 22,
+    flexGrow: 1,
+    minHeight: 250,
+    borderRadius: RADIUS.card,
     overflow: "hidden",
+    backgroundColor: COLORS.surfaceCard,
     borderWidth: 2,
-    borderColor: "#22d3ee",
+    borderColor: COLORS.info,
   },
-  label: { color: "#94a3b8", fontSize: 11, fontWeight: "700", marginTop: 10, marginBottom: 4 },
+  camera: { flex: 1 },
+  scannerOverlay: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center" },
+  qrGuide: {
+    width: "56%",
+    maxWidth: 216,
+    aspectRatio: 1,
+    borderRadius: RADIUS.input,
+    borderWidth: 2,
+    borderColor: COLORS.info,
+    borderStyle: "dashed",
+  },
+  scannerHint: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    padding: 12,
+    borderRadius: RADIUS.input,
+    backgroundColor: COLORS.surfaceCard,
+  },
+  field: { gap: 6 },
+  label: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   input: {
-    backgroundColor: "#0f172a",
-    color: "#f8fafc",
-    borderRadius: 12,
-    padding: 13,
+    minHeight: 50,
+    backgroundColor: COLORS.surfaceElevated,
+    color: COLORS.textPrimary,
+    fontSize: 16,
+    lineHeight: 24,
+    borderRadius: RADIUS.input,
+    padding: 12,
     borderWidth: 1,
-    borderColor: "#1e293b",
+    borderColor: COLORS.borderControl,
   },
-  createBtn: {
-    marginTop: 20,
-    backgroundColor: "#16a34a",
-    borderRadius: 16,
-    padding: 16,
+  empty: {
     alignItems: "center",
+    gap: 10,
+    backgroundColor: COLORS.surfaceCard,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: COLORS.borderSubtle,
+    padding: 24,
   },
-  createBtnText: { color: "#fff", fontWeight: "800", letterSpacing: 0.5 },
-  empty: { color: "#64748b", textAlign: "center", marginTop: 40 },
+  emptyText: { color: COLORS.textMuted, fontSize: 14, lineHeight: 20, textAlign: "center" },
   card: {
-    backgroundColor: "#0f172a",
-    borderRadius: 18,
-    padding: 15,
+    backgroundColor: COLORS.surfaceCard,
+    borderRadius: RADIUS.card,
+    padding: 16,
+    gap: 10,
     borderWidth: 1,
-    borderColor: "#1e293b",
+    borderColor: COLORS.borderSubtle,
   },
-  cardTop: { flexDirection: "row", justifyContent: "space-between" },
-  name: { color: "#fff", fontSize: 16, fontWeight: "800" },
-  meta: { color: "#94a3b8", fontSize: 12, marginTop: 3 },
-  faceBtn: {
-    marginTop: 12,
-    backgroundColor: "#1e293b",
-    borderWidth: 1,
-    borderColor: "#06b6d4",
-    borderRadius: 12,
-    padding: 11,
+  cardTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  avatar: {
+    width: 44,
+    height: 44,
+    backgroundColor: COLORS.primaryTint,
+    borderRadius: RADIUS.input,
+    justifyContent: "center",
     alignItems: "center",
   },
-  faceBtnText: { color: "#22d3ee", fontWeight: "700", fontSize: 12 },
+  identity: { flex: 1, minWidth: 0 },
+  name: { color: COLORS.textPrimary, fontSize: 18, lineHeight: 26, fontWeight: "800" },
+  driverId: { ...TABULAR_NUMS, color: COLORS.textMuted, fontSize: 14, lineHeight: 20 },
+  driverDetails: { backgroundColor: COLORS.surfaceElevated, borderRadius: RADIUS.input, padding: 10, gap: 6 },
+  detailRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  meta: { ...TABULAR_NUMS, color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, flexShrink: 1 },
 });

@@ -1,26 +1,33 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   Vibration,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Speech from "expo-speech";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
 import { openNavigationToStop, syncDriverGpsToServer } from "../services/locationService";
+import { COLORS, RADIUS, TABULAR_NUMS } from "../theme/tokens";
 
 const VOICE_COOLDOWN_MS = 6000;
 
-function getStatusColor(status) {
-  if (status === "BUON NGU") return "#ef4444";
-  if (status === "MET MOI") return "#f97316";
-  if (status === "MAT TAP TRUNG") return "#eab308";
-  if (status === "TINH TAO") return "#22c55e";
-  return "#94a3b8";
-}
+const STATUS_BADGES = new Map([
+  ["BUON NGU", { label: "Buồn ngủ", icon: "warning-outline", color: COLORS.danger }],
+  ["MET MOI", { label: "Mệt mỏi", icon: "alert-circle-outline", color: COLORS.caution }],
+  ["MAT TAP TRUNG", { label: "Mất tập trung", icon: "eye-off-outline", color: COLORS.caution }],
+  ["TINH TAO", { label: "Tỉnh táo", icon: "checkmark-circle-outline", color: COLORS.safe }],
+  ["NGUOI LA", { label: "Người lạ", icon: "person-outline", color: COLORS.danger }],
+  ["SAI XE", { label: "Sai xe", icon: "car-outline", color: COLORS.danger }],
+  ["OFFLINE", { label: "Ngoại tuyến", icon: "cloud-offline-outline", color: COLORS.offline }],
+  ["SAN SANG", { label: "Sẵn sàng", icon: "videocam-outline", color: COLORS.info }],
+  ["TAM DUNG", { label: "Tạm dừng", icon: "pause-circle-outline", color: COLORS.textMuted }],
+]);
 
 export default function MonitorScreen() {
   const { user } = useAuth();
@@ -167,156 +174,199 @@ export default function MonitorScreen() {
 
   if (!permission.granted) {
     return (
-      <View style={styles.centerBox}>
-        <Text style={styles.title}>Cần quyền Camera</Text>
-        <Text style={styles.sub}>
-          Chế độ giám sát dự phòng cần mở camera trước điện thoại để phát hiện buồn ngủ khi camera trên xe gặp sự cố.
-        </Text>
-        <TouchableOpacity style={styles.startBtn} onPress={requestPermission}>
-          <Text style={styles.btnText}>CẤP QUYỀN CAMERA</Text>
-        </TouchableOpacity>
-      </View>
+      <ScrollView style={styles.container} contentContainerStyle={styles.centerBox}>
+        <View style={styles.permissionCard}>
+          <Ionicons name="videocam-outline" size={32} color={COLORS.info} />
+          <Text style={styles.title} accessibilityRole="header">Cần quyền camera</Text>
+          <Text style={styles.sub}>
+            Chế độ giám sát dự phòng cần camera trước điện thoại để phát hiện buồn ngủ khi camera trên xe gặp sự cố.
+          </Text>
+          <TouchableOpacity style={styles.startBtn} onPress={requestPermission} accessibilityRole="button">
+            <Text style={styles.btnText}>Cấp quyền camera</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
     );
   }
 
-  const statusColor = getStatusColor(result.status);
+  const { color: statusColor, icon: statusIcon, label: statusLabel } = STATUS_BADGES.get(result.status) || {
+    color: COLORS.textMuted,
+    icon: "information-circle-outline",
+    label: result.status,
+  };
   const fatiguePct = Math.max(0, Math.min(100, Number(result.fatigue_score || 0)));
 
   return (
     <View style={styles.container}>
-      <Text style={styles.header}>Giám sát AI dự phòng</Text>
-
-      <View style={[styles.cameraWrap, { borderColor: statusColor }]}>
-        <CameraView ref={cameraRef} style={styles.camera} facing="front" />
-        <View style={[styles.statusPill, { backgroundColor: statusColor }]}>
-          <Text style={styles.statusPillText}>{result.status}</Text>
+      <View style={styles.header}>
+        <Text style={styles.title} accessibilityRole="header">Giám sát AI dự phòng</Text>
+        <View style={[styles.statusPill, { borderColor: statusColor }]}>
+          <Ionicons name={statusIcon} size={20} color={statusColor} />
+          <Text style={[styles.statusPillText, { color: statusColor }]}>{statusLabel}</Text>
         </View>
       </View>
 
-      {/* FATIGUE BAR */}
-      <View style={styles.panel}>
-        <View style={styles.rowBetween}>
-          <Text style={styles.label}>Mức độ mệt mỏi (Fatigue)</Text>
-          <Text style={[styles.pctText, { color: statusColor }]}>
-            {fatiguePct.toFixed(0)}%
-          </Text>
+      <ScrollView style={styles.body} contentContainerStyle={styles.content} removeClippedSubviews={false}>
+        <View style={[styles.cameraWrap, { borderColor: statusColor }]}>
+          <CameraView ref={cameraRef} style={styles.camera} facing="front" />
         </View>
-        <View style={styles.barTrack}>
+
+        <View style={styles.panel}>
+          <View style={styles.rowBetween}>
+            <Text style={styles.label}>Mức độ mệt mỏi</Text>
+            <Text style={[styles.pctText, { color: statusColor }]}>{fatiguePct.toFixed(0)}%</Text>
+          </View>
           <View
-            style={[
-              styles.barFill,
-              { width: `${fatiguePct}%`, backgroundColor: statusColor },
-            ]}
-          />
+            style={styles.barTrack}
+            accessibilityRole="progressbar"
+            accessibilityLabel="Mức độ mệt mỏi"
+            accessibilityValue={{ text: `${fatiguePct.toFixed(0)} phần trăm` }}
+          >
+            <View style={[styles.barFill, { width: `${fatiguePct}%`, backgroundColor: statusColor }]} />
+          </View>
+          <View style={styles.metrics}>
+            {[
+              ["EAR", Number(result.ear || 0).toFixed(2)],
+              ["MAR", Number(result.mar || 0).toFixed(2)],
+              ["Pitch", `${Number(result.pitch || 0).toFixed(1)}°`],
+              ["Yaw", `${Number(result.yaw || 0).toFixed(1)}°`],
+            ].map(([label, value]) => (
+              <View key={label} style={styles.metric}>
+                <Text style={styles.metricLabel}>{label}</Text>
+                <Text style={styles.metricValue}>{value}</Text>
+              </View>
+            ))}
+          </View>
+
+          {result.reasons && result.reasons.length > 0 ? (
+            <Text style={[styles.reasons, { color: statusColor }]}>Lý do: {result.reasons.join(", ")}</Text>
+          ) : null}
+
+          {errorMsg ? (
+            <View style={styles.error} accessibilityRole="alert">
+              <Ionicons name="alert-circle-outline" size={20} color={COLORS.danger} />
+              <Text style={styles.errorText}>{errorMsg}</Text>
+            </View>
+          ) : null}
         </View>
 
-        <Text style={styles.metrics}>
-          EAR: {Number(result.ear || 0).toFixed(2)} • MAR: {Number(result.mar || 0).toFixed(2)} • Pitch: {Number(result.pitch || 0).toFixed(1)}° • Yaw: {Number(result.yaw || 0).toFixed(1)}°
-        </Text>
-
-        {result.reasons && result.reasons.length > 0 ? (
-          <Text style={[styles.reasons, { color: statusColor }]}>
-            Lý do: {result.reasons.join(", ")}
-          </Text>
+        {nearestStop ? (
+          <TouchableOpacity
+            style={styles.restShortcutBtn}
+            onPress={() => openNavigationToStop(nearestStop)}
+            accessibilityRole="button"
+          >
+            <Ionicons name="navigate-outline" size={20} color={COLORS.caution} />
+            <View style={styles.restDetails}>
+              <Text style={styles.restTitle}>Chỉ đường đến điểm nghỉ gần nhất</Text>
+              <Text style={styles.restShortcutText}>{nearestStop.name} ({nearestStop.distance_km} km)</Text>
+            </View>
+          </TouchableOpacity>
         ) : null}
+      </ScrollView>
 
-        {errorMsg ? <Text style={styles.err}>{errorMsg}</Text> : null}
-      </View>
-
-      {nearestStop ? (
+      <View style={styles.actions}>
         <TouchableOpacity
-          style={styles.restShortcutBtn}
-          onPress={() => openNavigationToStop(nearestStop)}
+          style={[styles.startBtn, monitoring && styles.stopBtn]}
+          onPress={toggleMonitoring}
+          accessibilityRole="button"
         >
-          <Text style={styles.restShortcutText} numberOfLines={1}>
-            ⛽ Chỉ đường gần nhất: {nearestStop.name} ({nearestStop.distance_km} km)
-          </Text>
+          <Ionicons name={monitoring ? "pause-outline" : "play-outline"} size={20} color={COLORS.textPrimary} />
+          <Text style={styles.btnText}>{monitoring ? "Tạm dừng giám sát" : "Bắt đầu giám sát dự phòng"}</Text>
         </TouchableOpacity>
-      ) : null}
-
-      <TouchableOpacity
-        style={[styles.startBtn, monitoring && styles.stopBtn]}
-        onPress={toggleMonitoring}
-      >
-        <Text style={styles.btnText}>
-          {monitoring ? "TẠM DỪNG GIÁM SÁT" : "BẮT ĐẦU GIÁM SÁT DỰ PHÒNG"}
-        </Text>
-      </TouchableOpacity>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#020617", padding: 16 },
-  centerBox: {
-    flex: 1,
-    backgroundColor: "#020617",
-    justifyContent: "center",
+  container: { flex: 1, backgroundColor: COLORS.bgCanvas },
+  body: { flex: 1 },
+  content: { flexGrow: 1, paddingHorizontal: 16, paddingBottom: 12, gap: 10 },
+  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, gap: 6 },
+  title: { color: COLORS.textPrimary, fontSize: 22, lineHeight: 30, fontWeight: "800" },
+  centerBox: { flexGrow: 1, justifyContent: "center", padding: 16 },
+  permissionCard: {
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: 440,
     alignItems: "center",
-    padding: 24,
+    gap: 12,
+    padding: 20,
+    backgroundColor: COLORS.surfaceCard,
+    borderRadius: RADIUS.card,
+    borderWidth: 1,
+    borderColor: COLORS.borderElevated,
   },
-  header: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 10 },
-  title: { color: "#fff", fontSize: 20, fontWeight: "800", marginBottom: 10 },
-  sub: { color: "#94a3b8", textAlign: "center", marginBottom: 20, lineHeight: 20 },
+  sub: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, textAlign: "center" },
   cameraWrap: {
-    flex: 1,
-    borderRadius: 22,
+    flexGrow: 1,
+    minHeight: 192,
+    borderRadius: RADIUS.card,
+    backgroundColor: COLORS.surfaceCard,
     overflow: "hidden",
     borderWidth: 2,
-    marginBottom: 12,
-    position: "relative",
   },
   camera: { flex: 1 },
   statusPill: {
-    position: "absolute",
-    top: 12,
-    alignSelf: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  statusPillText: { color: "#fff", fontWeight: "900", fontSize: 13 },
-  panel: {
-    backgroundColor: "#0f172a",
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#1e293b",
-    marginBottom: 12,
-  },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  label: { color: "#cbd5e1", fontSize: 12, fontWeight: "700" },
-  pctText: { fontSize: 15, fontWeight: "900" },
-  barTrack: {
-    height: 10,
-    backgroundColor: "#1e293b",
-    borderRadius: 999,
-    overflow: "hidden",
-    marginTop: 8,
-  },
-  barFill: { height: "100%", borderRadius: 999 },
-  metrics: { color: "#94a3b8", fontSize: 11, marginTop: 8 },
-  reasons: { fontSize: 12, fontWeight: "700", marginTop: 6 },
-  err: { color: "#f87171", fontSize: 12, marginTop: 6 },
-  startBtn: {
-    backgroundColor: "#16a34a",
-    borderRadius: 16,
-    padding: 15,
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+    flexDirection: "row",
     alignItems: "center",
-  },
-  stopBtn: {
-    backgroundColor: "#dc2626",
-  },
-  btnText: { color: "#fff", fontWeight: "800", letterSpacing: 0.5 },
-  restShortcutBtn: {
-    backgroundColor: "#0f172a",
-    borderWidth: 1,
-    borderColor: "#f59e0b",
-    borderRadius: 12,
-    paddingVertical: 10,
+    gap: 8,
+    backgroundColor: COLORS.surfaceCard,
     paddingHorizontal: 12,
-    marginBottom: 10,
-    alignItems: "center",
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderRadius: RADIUS.pill,
   },
-  restShortcutText: { color: "#fde68a", fontSize: 12.5, fontWeight: "700" },
+  statusPillText: { fontWeight: "800", fontSize: 14, lineHeight: 20, flexShrink: 1 },
+  panel: {
+    backgroundColor: COLORS.surfaceCard,
+    borderRadius: RADIUS.card,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: COLORS.borderElevated,
+    gap: 8,
+  },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  label: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, fontWeight: "700", flexShrink: 1 },
+  pctText: { ...TABULAR_NUMS, fontSize: 22, lineHeight: 30, fontWeight: "800" },
+  barTrack: { height: 8, backgroundColor: COLORS.surfaceElevated, borderRadius: RADIUS.pill, overflow: "hidden" },
+  barFill: { height: "100%", borderRadius: RADIUS.pill },
+  metrics: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  metric: { flexGrow: 1, flexBasis: 62, padding: 6, borderRadius: RADIUS.small, backgroundColor: COLORS.surfaceElevated },
+  metricLabel: { color: COLORS.textSecondary, fontSize: 12, lineHeight: 18 },
+  metricValue: { ...TABULAR_NUMS, color: COLORS.textPrimary, fontSize: 18, lineHeight: 26, fontWeight: "800" },
+  reasons: { fontSize: 14, lineHeight: 20, fontWeight: "700" },
+  error: { flexDirection: "row", alignItems: "flex-start", gap: 8, backgroundColor: COLORS.dangerTint, borderRadius: RADIUS.input, padding: 8 },
+  errorText: { color: COLORS.danger, fontSize: 14, lineHeight: 20, flex: 1 },
+  actions: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, borderTopWidth: 1, borderTopColor: COLORS.borderSubtle },
+  startBtn: {
+    minHeight: 48,
+    flexDirection: "row",
+    gap: 8,
+    backgroundColor: COLORS.primaryDark,
+    borderRadius: RADIUS.button,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stopBtn: { backgroundColor: COLORS.dangerDark },
+  btnText: { color: COLORS.textPrimary, fontWeight: "700", fontSize: 14, lineHeight: 20, flexShrink: 1, textAlign: "center" },
+  restShortcutBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 48,
+    backgroundColor: COLORS.cautionTint,
+    borderWidth: 1,
+    borderColor: COLORS.caution,
+    borderRadius: RADIUS.button,
+    padding: 10,
+  },
+  restDetails: { flex: 1, minWidth: 0 },
+  restTitle: { color: COLORS.caution, fontSize: 14, lineHeight: 20, fontWeight: "700" },
+  restShortcutText: { ...TABULAR_NUMS, color: COLORS.textSecondary, fontSize: 14, lineHeight: 20 },
 });

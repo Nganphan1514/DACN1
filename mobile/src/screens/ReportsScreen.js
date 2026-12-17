@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   RefreshControl,
@@ -9,8 +10,11 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { apiRequest } from "../config/api";
 import { useAuth } from "../context/AuthContext";
+import SkeletonCard from "../components/SkeletonCard";
+import { COLORS, RADIUS } from "../theme/tokens";
 
 export default function ReportsScreen() {
   const { user, hasPermission } = useAuth();
@@ -90,59 +94,109 @@ export default function ReportsScreen() {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.header}>Báo cáo sự cố</Text>
-
-      {!isAdmin && (
-        <View style={styles.form}>
-          <TextInput
-            style={styles.input}
-            placeholder="Tiêu đề sự cố (vd: Hỏng lốp, kẹt xe...)"
-            placeholderTextColor="#64748b"
-            value={title}
-            onChangeText={setTitle}
-          />
-          <TextInput
-            style={[styles.input, { minHeight: 68 }]}
-            placeholder="Mô tả chi tiết tình huống..."
-            placeholderTextColor="#64748b"
-            multiline
-            value={content}
-            onChangeText={setContent}
-          />
-          <TouchableOpacity
-            style={styles.btn}
-            onPress={handleSubmit}
-            disabled={submitting}
-          >
-            <Text style={styles.btnText}>
-              {submitting ? "ĐANG GỬI..." : "GỬI BÁO CÁO SỰ CỐ"}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
+      <Text style={styles.header} accessibilityRole="header">Báo cáo sự cố</Text>
       <FlatList
         data={reports}
         keyExtractor={(item, idx) => String(item.id || idx)}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={loadReports} tintColor="#22d3ee" />
+          <RefreshControl refreshing={refreshing} onRefresh={loadReports} tintColor={COLORS.primary} />
         }
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>Chưa có báo cáo sự cố nào.</Text>}
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            {!isAdmin && (
+              <View style={styles.form}>
+                <Text style={styles.cardTitle} accessibilityRole="header">Báo cáo mới</Text>
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>Tiêu đề sự cố</Text>
+                  <TextInput
+                    style={styles.input}
+                    accessibilityLabel="Tiêu đề sự cố"
+                    placeholder="Ví dụ: Hỏng lốp, kẹt xe…"
+                    placeholderTextColor={COLORS.textMuted}
+                    value={title}
+                    onChangeText={setTitle}
+                  />
+                </View>
+                <View style={styles.field}>
+                  <Text style={styles.fieldLabel}>Nội dung sự cố</Text>
+                  <TextInput
+                    style={[styles.input, styles.messageInput]}
+                    accessibilityLabel="Nội dung sự cố"
+                    placeholder="Mô tả chi tiết tình huống…"
+                    placeholderTextColor={COLORS.textMuted}
+                    multiline
+                    value={content}
+                    onChangeText={setContent}
+                  />
+                </View>
+                <TouchableOpacity
+                  style={[styles.btn, submitting && styles.busyBtn]}
+                  onPress={handleSubmit}
+                  disabled={submitting}
+                  accessibilityRole="button"
+                  accessibilityState={{ busy: submitting, disabled: submitting }}
+                >
+                  {submitting ? (
+                    <ActivityIndicator color={COLORS.textPrimary} />
+                  ) : (
+                    <Ionicons name="send-outline" size={18} color={COLORS.textPrimary} />
+                  )}
+                  <Text style={styles.btnText}>{submitting ? "Đang gửi…" : "Gửi báo cáo sự cố"}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            <Text style={styles.cardTitle} accessibilityRole="header">Danh sách báo cáo</Text>
+          </View>
+        }
+        ListEmptyComponent={
+          refreshing ? (
+            <View style={styles.listHeader}>
+              <SkeletonCard height={104} />
+              <SkeletonCard height={104} />
+            </View>
+          ) : (
+            <View style={styles.empty}>
+              <Ionicons name="document-text-outline" size={32} color={COLORS.textMuted} />
+              <Text style={styles.emptyText}>Chưa có báo cáo sự cố nào.</Text>
+            </View>
+          )
+        }
         renderItem={({ item }) => (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>{item.tieu_de || "Không tiêu đề"}</Text>
             <Text style={styles.cardBody}>{item.noi_dung || ""}</Text>
-            <Text style={styles.status}>Trạng thái: {item.trang_thai || "CHO_XU_LY"}</Text>
+            <View style={[styles.badge, item.trang_thai === "DA_XU_LY" && styles.doneBadge]}>
+              <Ionicons
+                name={item.trang_thai === "DA_XU_LY" ? "checkmark-circle-outline" : "time-outline"}
+                size={16}
+                color={item.trang_thai === "DA_XU_LY" ? COLORS.safe : COLORS.caution}
+              />
+              <Text style={[styles.status, item.trang_thai === "DA_XU_LY" && styles.doneStatus]}>
+                {item.trang_thai === "DA_XU_LY"
+                  ? "Đã xử lý"
+                  : item.trang_thai === "DANG_XU_LY"
+                  ? "Đang xử lý"
+                  : !item.trang_thai || item.trang_thai === "CHO_XU_LY"
+                  ? "Chờ xử lý"
+                  : item.trang_thai}
+              </Text>
+            </View>
             {item.phan_hoi_quan_ly ? (
-              <Text style={styles.reply}>Phản hồi: {item.phan_hoi_quan_ly}</Text>
+              <View style={styles.reply}>
+                <Text style={styles.fieldLabel}>Phản hồi của quản lý</Text>
+                <Text style={styles.cardBody}>{item.phan_hoi_quan_ly}</Text>
+              </View>
             ) : null}
             {canResolve && item.trang_thai !== "DA_XU_LY" && (
               <TouchableOpacity
-                style={styles.doneBtn}
+                style={[styles.btn, styles.doneBtn]}
                 onPress={() => handleMarkDone(item.id)}
+                accessibilityRole="button"
               >
-                <Text style={styles.doneBtnText}>Đánh dấu Đã xử lý</Text>
+                <Ionicons name="checkmark-outline" size={18} color={COLORS.textPrimary} />
+                <Text style={styles.btnText}>Đánh dấu đã xử lý</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -153,49 +207,69 @@ export default function ReportsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#020617", padding: 18 },
-  header: { color: "#fff", fontSize: 24, fontWeight: "800", marginBottom: 14 },
+  container: { flex: 1, backgroundColor: COLORS.bgCanvas, paddingHorizontal: 16, paddingTop: 20 },
+  header: { color: COLORS.textPrimary, fontSize: 28, lineHeight: 36, fontWeight: "800", marginBottom: 14 },
+  listHeader: { gap: 12 },
   form: {
-    backgroundColor: "#0f172a",
-    borderRadius: 18,
-    padding: 14,
+    backgroundColor: COLORS.surfaceCard,
+    borderRadius: RADIUS.card,
+    padding: 16,
     borderWidth: 1,
-    borderColor: "#1e293b",
-    marginBottom: 16,
-    gap: 10,
+    borderColor: COLORS.borderElevated,
+    gap: 14,
   },
+  field: { gap: 6 },
+  fieldLabel: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   input: {
-    backgroundColor: "#1e293b",
-    color: "#f8fafc",
-    borderRadius: 12,
+    minHeight: 50,
+    backgroundColor: COLORS.surfaceElevated,
+    color: COLORS.textPrimary,
+    borderRadius: RADIUS.input,
+    borderWidth: 1,
+    borderColor: COLORS.borderControl,
+    fontSize: 16,
+    lineHeight: 24,
     padding: 12,
   },
+  messageInput: { minHeight: 96, textAlignVertical: "top" },
   btn: {
-    backgroundColor: "#0891b2",
-    borderRadius: 12,
-    padding: 13,
+    minHeight: 48,
+    backgroundColor: COLORS.primaryDark,
+    borderRadius: RADIUS.button,
+    padding: 12,
     alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    gap: 8,
   },
-  btnText: { color: "#fff", fontWeight: "800", fontSize: 13 },
+  btnText: { color: COLORS.textPrimary, fontWeight: "700", fontSize: 14, lineHeight: 20, flexShrink: 1, textAlign: "center" },
+  busyBtn: { backgroundColor: COLORS.primaryPressed },
   list: { gap: 12, paddingBottom: 30 },
-  empty: { color: "#64748b", textAlign: "center", marginTop: 30 },
+  empty: { alignItems: "center", gap: 10, padding: 24, borderRadius: RADIUS.card, backgroundColor: COLORS.surfaceCard, borderWidth: 1, borderColor: COLORS.borderSubtle },
+  emptyText: { color: COLORS.textMuted, fontSize: 14, lineHeight: 20, textAlign: "center" },
   card: {
-    backgroundColor: "#0f172a",
-    borderRadius: 16,
-    padding: 15,
+    backgroundColor: COLORS.surfaceCard,
+    borderRadius: RADIUS.card,
+    padding: 16,
     borderWidth: 1,
-    borderColor: "#1e293b",
+    borderColor: COLORS.borderSubtle,
+    gap: 8,
   },
-  cardTitle: { color: "#fff", fontWeight: "700", fontSize: 15 },
-  cardBody: { color: "#cbd5e1", marginTop: 6 },
-  status: { color: "#fbbf24", fontSize: 12, fontWeight: "700", marginTop: 8 },
-  reply: { color: "#34d399", fontSize: 12, marginTop: 4 },
-  doneBtn: {
-    marginTop: 10,
-    backgroundColor: "#16a34a",
-    borderRadius: 10,
-    padding: 10,
+  cardTitle: { color: COLORS.textPrimary, fontWeight: "700", fontSize: 18, lineHeight: 26 },
+  cardBody: { color: COLORS.textSecondary, fontSize: 14, lineHeight: 20 },
+  badge: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
     alignItems: "center",
+    gap: 6,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: COLORS.cautionTint,
   },
-  doneBtnText: { color: "#fff", fontWeight: "700", fontSize: 12 },
+  status: { color: COLORS.caution, fontSize: 12, lineHeight: 18, fontWeight: "700", flexShrink: 1 },
+  doneBadge: { backgroundColor: COLORS.safeTint },
+  doneStatus: { color: COLORS.safe },
+  reply: { backgroundColor: COLORS.surfaceElevated, borderRadius: RADIUS.input, padding: 12, gap: 4 },
+  doneBtn: { marginTop: 4, backgroundColor: COLORS.safeDark },
 });

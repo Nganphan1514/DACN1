@@ -31,14 +31,26 @@ export default function NearbyRestStopsCard({
         drowsyAlertBanner && styles.cardAlert,
       ]}
     >
+      {drowsyAlertBanner ? (
+        <View style={styles.alertBox} accessibilityRole="alert">
+          <Ionicons name="warning" size={22} color={COLORS.danger} />
+          <View style={styles.stopDetails}>
+            <Text style={styles.alertTitle}>Cảnh báo buồn ngủ</Text>
+            <Text style={styles.alertText}>{drowsyAlertBanner}</Text>
+          </View>
+        </View>
+      ) : null}
+
       <View style={styles.header}>
         <View style={styles.heading}>
-          <Ionicons
-            name="navigate-circle"
-            size={22}
-            color={gpsReady ? COLORS.safe : COLORS.caution}
-          />
-          <Text style={styles.title}>Trạm xăng & trạm nghỉ gần đây</Text>
+          <View style={styles.locationIcon}>
+            <Ionicons
+              name={gpsReady ? "locate-outline" : "location-outline"}
+              size={22}
+              color={gpsReady ? COLORS.safe : COLORS.caution}
+            />
+          </View>
+          <Text style={styles.title} accessibilityRole="header">Trạm xăng & trạm nghỉ gần đây</Text>
         </View>
 
         <TouchableOpacity
@@ -58,13 +70,6 @@ export default function NearbyRestStopsCard({
           )}
         </TouchableOpacity>
       </View>
-
-      {drowsyAlertBanner ? (
-        <View style={styles.alertBox}>
-          <Ionicons name="warning" size={18} color={COLORS.danger} />
-          <Text style={styles.alertText}>{drowsyAlertBanner}</Text>
-        </View>
-      ) : null}
 
       {gpsError ? (
         <View style={styles.errorBox}>
@@ -141,11 +146,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
   },
+  locationIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: RADIUS.input,
+    backgroundColor: COLORS.surfaceElevated,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   title: {
     flex: 1,
     color: COLORS.textPrimary,
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 18,
+    lineHeight: 26,
     fontWeight: "700",
   },
   refreshBtn: {
@@ -162,26 +175,28 @@ const styles = StyleSheet.create({
   },
   refreshText: {
     color: COLORS.info,
-    fontSize: 12,
+    fontSize: 14,
+    lineHeight: 20,
+    flexShrink: 1,
     fontWeight: "700",
   },
   alertBox: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginTop: 10,
-    padding: 10,
+    alignItems: "flex-start",
+    gap: 10,
+    marginBottom: 14,
+    padding: 12,
     borderRadius: RADIUS.button,
     backgroundColor: COLORS.dangerTint,
     borderWidth: 1,
     borderColor: COLORS.danger,
   },
+  alertTitle: { color: COLORS.danger, fontSize: 16, lineHeight: 24, fontWeight: "800" },
   alertText: {
     color: COLORS.textPrimary,
     fontSize: 14,
-    fontWeight: "700",
-    flex: 1,
     lineHeight: 20,
+    marginTop: 2,
   },
   errorBox: {
     flexDirection: "row",
@@ -208,7 +223,7 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 10,
     borderRadius: RADIUS.button,
-    backgroundColor: COLORS.bgCanvas,
+    backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
   },
@@ -256,7 +271,9 @@ const styles = StyleSheet.create({
   },
   navBtnText: {
     color: COLORS.textPrimary,
-    fontSize: 12,
+    fontSize: 14,
+    lineHeight: 20,
+    flexShrink: 1,
     fontWeight: "700",
   },
 });
