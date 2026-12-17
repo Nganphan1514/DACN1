@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 from flask_jwt_extended import create_access_token
 
@@ -81,14 +81,14 @@ def test_dacn1_02_connection_logs_query_validation():
         # Default (empty) -> 200 with limit=50
         res_def = client.get("/api/admin/devices/test/connection-logs", headers=headers)
         assert res_def.status_code == 200
-        mock_logs.assert_called_with(device_id="test", chuyen_thuc_te_id=None, limit=50)
+        mock_logs.assert_called_with(device_id="test", chuyen_thuc_te_id=None, limit=50, scope=ANY)
 
         # Valid boundary values: 1, 200, 999 (clamped to 200)
         assert client.get("/api/admin/devices/test/connection-logs?limit=1&chuyen_thuc_te_id=7", headers=headers).status_code == 200
-        mock_logs.assert_called_with(device_id="test", chuyen_thuc_te_id=7, limit=1)
+        mock_logs.assert_called_with(device_id="test", chuyen_thuc_te_id=7, limit=1, scope=ANY)
 
         assert client.get("/api/admin/devices/test/connection-logs?limit=999", headers=headers).status_code == 200
-        mock_logs.assert_called_with(device_id="test", chuyen_thuc_te_id=None, limit=200)
+        mock_logs.assert_called_with(device_id="test", chuyen_thuc_te_id=None, limit=200, scope=ANY)
 
 
 def test_dacn1_03_login_validates_required_fields_and_returns_503_on_db_down():

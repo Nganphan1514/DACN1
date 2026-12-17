@@ -1,10 +1,11 @@
 from datetime import timedelta
 
-from flask import Flask, redirect, render_template
+from flask import Flask, jsonify, redirect, render_template, request
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 
 from config.app_config import (
+    CORS_ALLOWED_ORIGINS,
     DEBUG,
     FLASK_HOST,
     FLASK_PORT,
@@ -32,8 +33,13 @@ app.config["JWT_SECRET_KEY"] = JWT_SECRET_KEY
 app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(hours=12)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # H6: Gioi han 8MB/request chong OOM
 
-CORS(app)
+CORS(
+    app,
+    resources={r"/api/*": {"origins": CORS_ALLOWED_ORIGINS}},
+    supports_credentials=False,
+)
 jwt = JWTManager(app)
 
 app.register_blueprint(auth_bp)
@@ -49,6 +55,16 @@ app.register_blueprint(ai_monitor_bp)
 app.register_blueprint(scheduler_bp)
 app.register_blueprint(trip_bp)
 app.register_blueprint(violation_bp)
+
+
+@app.errorhandler(413)
+def handle_request_entity_too_large(_err):
+    if request.path.startswith("/api/"):
+        return jsonify({
+            "success": False,
+            "message": "Dung lượng dữ liệu gửi lên vượt quá giới hạn cho phép (tối đa 8MB).",
+        }), 413
+    return "Payload Too Large", 413
 
 
 @app.route("/")

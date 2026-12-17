@@ -70,9 +70,12 @@ def driver_notifications():
 @require_role("tai_xe", "quan_ly")
 def read_note(note_id):
     from flask import g
+    from backend.middleware.auth_guard import get_current_scope
 
-    owner_driver_id = g.current_user.get("tai_xe_id") if g.current_user.get("vai_tro") == "tai_xe" else None
-    success = danh_dau_da_doc(note_id, tai_xe_id=owner_driver_id)
+    is_driver = g.current_user.get("vai_tro") == "tai_xe"
+    owner_driver_id = g.current_user.get("tai_xe_id") if is_driver else None
+    scope = None if is_driver else get_current_scope()
+    success = danh_dau_da_doc(note_id, tai_xe_id=owner_driver_id, scope=scope)
     return jsonify({"success": success})
 
 

@@ -1,31 +1,49 @@
 import { NativeModules, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const PRODUCTION_API_URL = "https://dacn1-backend.onrender.com";
+function readConfiguredEnvApiUrl() {
+  const fromEnv =
+    typeof process !== "undefined" && process?.env?.EXPO_PUBLIC_API_URL
+      ? String(process.env.EXPO_PUBLIC_API_URL).trim()
+      : "";
+  return fromEnv.replace(/\/+$/, "");
+}
 
-// Tu dong phat hien API URL:
-// - Tren Web Cloudflare (HTTPS): tu dong tro ve Render Backend HTTPS
-// - Tren Web local (localhost): tro ve http://localhost:5000
-// - Tren Expo Go (cung Wi-Fi): uu tien IP LAN cua Metro, fallback ve Render HTTPS
-function detectDefaultApiUrl() {
-  if (Platform.OS === "web") {
-    const host = typeof window !== "undefined" ? window.location?.hostname : "";
-    if (host && host !== "localhost" && host !== "127.0.0.1") {
-      return PRODUCTION_API_URL;
-    }
-    return "http://localhost:5000";
+// Tu dong phat hien API URL theo bien moi truong (khong hardcode domain Render):
+// 1. Uu tien EXPO_PUBLIC_API_URL neu duoc cau hinh
+// 2. Tren Web local (localhost/127.0.0.1): http://localhost:5000
+// 3. Tren Web production (neu chua set EXPO_PUBLIC_API_URL): dung same-origin
+// 4. Tren Expo Go (cung Wi-Fi): dung IP LAN cua Metro
+export function resolveDefaultApiUrl({
+  platformOS = Platform.OS,
+  hostname = typeof window !== "undefined" ? window.location?.hostname || "" : "",
+  origin = typeof window !== "undefined" ? window.location?.origin || "" : "",
+  scriptURL = NativeModules?.SourceCode?.scriptURL || "",
+  envApiUrl = readConfiguredEnvApiUrl(),
+} = {}) {
+  const configured = String(envApiUrl || "").trim().replace(/\/+$/, "");
+  if (configured) {
+    return configured;
   }
+
+  if (platformOS === "web") {
+    if (!hostname || hostname === "localhost" || hostname === "127.0.0.1") {
+      return "http://localhost:5000";
+    }
+    return String(origin || "").trim().replace(/\/+$/, "");
+  }
+
   try {
-    const scriptURL = NativeModules?.SourceCode?.scriptURL || "";
     const match = String(scriptURL).match(/^https?:\/\/(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?/i);
     if (match && match[1]) {
       return `http://${match[1]}:5000`;
     }
   } catch (_e) {}
-  return PRODUCTION_API_URL;
+
+  return "";
 }
 
-export const DEFAULT_API_URL = detectDefaultApiUrl();
+export const DEFAULT_API_URL = resolveDefaultApiUrl();
 
 export function normalizeApiUrl(rawUrl) {
   let cleaned = String(rawUrl || "").trim().replace(/\/+$/, "");
@@ -55,6 +73,17 @@ export function setUnauthorizedHandler(fn) {
 
 export async function apiRequest(path, options = {}) {
   const baseUrl = await getApiBaseUrl();
+  if (!baseUrl) {
+    return {
+      ok: false,
+      status: 0,
+      data: {
+        success: false,
+        message:
+          "Chưa cấu hình địa chỉ máy chủ API. Vui lòng thiết lập EXPO_PUBLIC_API_URL hoặc nhập Server URL trong ứng dụng.",
+      },
+    };
+  }
   const token = await AsyncStorage.getItem(STORAGE_KEYS.TOKEN);
 
   const headers = {
@@ -62,7 +91,8 @@ export async function apiRequest(path, options = {}) {
     ...(options.headers || {}),
   };
 
-  if (token) {
+  const isLoginPath = path === "/api/login" || path === "/api/auth/login";
+  if (token && !isLoginPath) {
     headers.Authorization = `Bearer ${token}`;
   }
 
@@ -71,12 +101,26 @@ export async function apiRequest(path, options = {}) {
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   let response;
+  let data;
   try {
     response = await fetch(`${baseUrl}${path}`, {
       ...options,
       headers,
       ...(controller ? { signal: controller.signal } : {}),
     });
+
+    // H6: Giu timer AbortController cho den khi doc xong body (tranh treo khi header ve nhanh nhung body cham)
+    try {
+      data = await response.json();
+    } catch (parseErr) {
+      if (parseErr?.name === "AbortError") {
+        throw parseErr;
+      }
+      data = {
+        success: false,
+        message: `Lỗi máy chủ (HTTP ${response.status})`,
+      };
+    }
   } catch (err) {
     const isTimeout = err?.name === "AbortError";
     return {
@@ -92,11 +136,6 @@ export async function apiRequest(path, options = {}) {
   } finally {
     if (timer) clearTimeout(timer);
   }
-
-  const data = await response.json().catch(() => ({
-    success: false,
-    message: `Lỗi máy chủ (HTTP ${response.status})`,
-  }));
 
   if (!response.ok && data.success === undefined) {
     data.success = false;

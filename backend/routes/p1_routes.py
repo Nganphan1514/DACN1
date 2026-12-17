@@ -25,19 +25,30 @@ def api_checklist_template():
 
 
 def _driver_owns_schedule(lich_chay_id):
-    """Chong IDOR: neu nguoi goi la tai_xe thi bat buoc lich_chay phai thuoc ve tai_xe do."""
-    if g.current_user.get("vai_tro") != ROLE_TAI_XE:
+    """Chong IDOR: tai_xe chi xem lich cua minh; quan ly/dieu phoi chi xem lich trong pham vi to chuc."""
+    role = g.current_user.get("vai_tro")
+    if role == "admin_he_thong":
         return True
-    own_tx_id = g.current_user.get("tai_xe_id")
-    if not own_tx_id:
-        return False
     try:
-        from database.mysql_service import db
+        from core.ops_rules import co_quyen_trong_pham_vi
+        from database.mysql_service import db, lay_pham_vi_tu_doi_xe
 
-        row = db.fetch_one("SELECT tai_xe_id FROM lich_chay WHERE id = %s LIMIT 1", (int(lich_chay_id),))
+        row = db.fetch_one(
+            """
+            SELECT lc.tai_xe_id, COALESCE(lc.doi_xe_id, tx.doi_xe_id) AS doi_xe_id
+            FROM lich_chay lc
+            LEFT JOIN tai_xe tx ON lc.tai_xe_id = tx.id
+            WHERE lc.id = %s
+            LIMIT 1
+            """,
+            (int(lich_chay_id),),
+        )
         if not row:
             return False
-        return int(row.get("tai_xe_id") or 0) == int(own_tx_id)
+        if role == ROLE_TAI_XE:
+            own_tx_id = g.current_user.get("tai_xe_id")
+            return own_tx_id is not None and int(row.get("tai_xe_id") or 0) == int(own_tx_id)
+        return co_quyen_trong_pham_vi(get_current_scope(), lay_pham_vi_tu_doi_xe(row.get("doi_xe_id")))
     except Exception:
         return False
 
@@ -78,7 +89,11 @@ def api_submit_schedule_checklist(lich_chay_id=None):
     if not tai_xe_id:
         return jsonify({"success": False, "message": "Tài khoản chưa liên kết hồ sơ tài xế."}), 400
 
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import parse_json_object
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
     target_lich_id = lich_chay_id or data.get("lich_chay_id")
     if not target_lich_id:
         return jsonify({"success": False, "message": "Thiếu mã lịch chạy."}), 400

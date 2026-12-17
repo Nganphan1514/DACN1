@@ -8,6 +8,7 @@ from flask import Blueprint, g, jsonify, request
 from backend.middleware.auth_guard import (
     get_current_scope,
     invalidate_account_cache,
+    parse_json_object,
     require_role,
 )
 from core.ops_rules import (
@@ -54,10 +55,13 @@ def api_list_companies():
 @require_role(*ORG_ADMIN_ROLES)
 def api_update_company_config(cong_ty_id):
     scope = get_current_scope()
-    if scope["vai_tro"] != ROLE_ADMIN_HE_THONG and scope.get("cong_ty_id") and int(scope["cong_ty_id"]) != cong_ty_id:
-        return jsonify({"success": False, "message": "Không có quyền sửa cấu hình công ty khác."}), 403
+    if scope["vai_tro"] != ROLE_ADMIN_HE_THONG:
+        if not scope.get("cong_ty_id") or int(scope["cong_ty_id"]) != cong_ty_id:
+            return jsonify({"success": False, "message": "Không có quyền sửa cấu hình công ty khác."}), 403
 
-    data = request.get_json(silent=True) or {}
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
     ok = cap_nhat_cau_hinh_cong_ty(
         cong_ty_id=cong_ty_id,
         cau_hinh_dict=data,
@@ -85,11 +89,14 @@ def api_list_branches():
 @org_bp.route("/api/admin/branches", methods=["POST"])
 @require_role(*ORG_ADMIN_ROLES)
 def api_create_branch():
-    data = request.get_json(silent=True) or {}
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
     scope = get_current_scope()
     cong_ty_id = data.get("cong_ty_id") or scope.get("cong_ty_id")
-    if scope["vai_tro"] != ROLE_ADMIN_HE_THONG and scope.get("cong_ty_id") and int(cong_ty_id or 0) != int(scope["cong_ty_id"]):
-        return jsonify({"success": False, "message": "Không thể tạo chi nhánh ngoài công ty quản lý."}), 403
+    if scope["vai_tro"] != ROLE_ADMIN_HE_THONG:
+        if not scope.get("cong_ty_id") or int(cong_ty_id or 0) != int(scope["cong_ty_id"]):
+            return jsonify({"success": False, "message": "Không thể tạo chi nhánh ngoài công ty quản lý."}), 403
 
     new_id = tao_chi_nhanh(
         cong_ty_id=cong_ty_id,
@@ -140,11 +147,14 @@ def api_list_fleets():
 @org_bp.route("/api/admin/fleets", methods=["POST"])
 @require_role(*FLEET_MANAGE_ROLES)
 def api_create_fleet():
-    data = request.get_json(silent=True) or {}
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
     scope = get_current_scope()
     chi_nhanh_id = data.get("chi_nhanh_id") or scope.get("chi_nhanh_id")
-    if scope["vai_tro"] == ROLE_QUAN_LY and scope.get("chi_nhanh_id") and int(chi_nhanh_id or 0) != int(scope["chi_nhanh_id"]):
-        return jsonify({"success": False, "message": "Không thể tạo đội xe ngoài chi nhánh phụ trách."}), 403
+    if scope["vai_tro"] == ROLE_QUAN_LY:
+        if not scope.get("chi_nhanh_id") or int(chi_nhanh_id or 0) != int(scope["chi_nhanh_id"]):
+            return jsonify({"success": False, "message": "Không thể tạo đội xe ngoài chi nhánh phụ trách."}), 403
 
     new_id = tao_doi_xe(
         chi_nhanh_id=chi_nhanh_id,

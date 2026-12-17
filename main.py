@@ -158,11 +158,42 @@ _db_worker_thread = threading.Thread(target=_db_worker, daemon=True)
 _db_worker_thread.start()
 
 
+_db_queue_dropped_count = 0
+
+
 def enqueue_db_task(fn, *args, **kwargs):
+    global _db_queue_dropped_count
     try:
         _db_queue.put_nowait((fn, args, kwargs))
     except queue.Full:
-        print("DB queue full, bo qua task de giu FPS")
+        _db_queue_dropped_count += 1
+        # H3: Khong bao gio bo qua canh bao quan trong khi queue day -> ghi thang xuong offline_outbox ben vung
+        if fn is _send_or_queue_alert:
+            try:
+                offline_outbox.enqueue(
+                    "alert_event",
+                    {
+                        "event_type": kwargs.get("event_type") or (args[0] if len(args) > 0 else "BUON_NGU"),
+                        "driver_name": kwargs.get("driver_name") or (args[1] if len(args) > 1 else ""),
+                        "vehicle_name": kwargs.get("vehicle_name") or (args[2] if len(args) > 2 else ""),
+                        "message": kwargs.get("message") or (args[3] if len(args) > 3 else ""),
+                        "snapshot_path": kwargs.get("snapshot_path"),
+                        "risk_score": kwargs.get("risk_score", 0),
+                        "tai_xe_id": kwargs.get("tai_xe_id"),
+                        "xe_id": kwargs.get("xe_id"),
+                        "phien_id": kwargs.get("phien_id"),
+                        "event_id": kwargs.get("event_id") or str(uuid.uuid4()),
+                        "source": "edge_main",
+                        "device_id": DEVICE_ID,
+                        "occurred_at": datetime.now(timezone.utc).isoformat(),
+                        "payload_version": "1.0",
+                    },
+                )
+                print("DB queue full -> da luu canh bao quan trong vao offline_outbox")
+                return
+            except Exception as outbox_err:
+                print("Luu canh bao vao offline_outbox khi queue day that bai:", outbox_err)
+        print(f"DB queue full (dropped={_db_queue_dropped_count}), bo qua task khong khan cap de giu FPS")
 
 
 DEVICE_ID = os.getenv("DEVICE_ID", f"cam-xe-{VEHICLE_ID}-{socket.gethostname()}")

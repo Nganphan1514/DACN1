@@ -61,26 +61,44 @@ def api_create_driver_report():
 @report_bp.route("/api/admin/reports", methods=["GET"])
 @require_role(*ADMIN_PANEL_ROLES)
 def api_admin_reports():
-    data = lay_tat_ca_bao_cao_su_co()
+    from backend.middleware.auth_guard import get_current_scope
+    from backend.validators.common import parse_positive_int_param
+
+    before_id, err_before = parse_positive_int_param(request.args.get("before_id"), "before_id", default=None)
+    if err_before:
+        return jsonify({"success": False, "message": err_before}), 400
+
+    limit, err_limit = parse_positive_int_param(request.args.get("limit"), "limit", default=50, max_value=200)
+    if err_limit:
+        return jsonify({"success": False, "message": err_limit}), 400
+
+    data = lay_tat_ca_bao_cao_su_co(scope=get_current_scope(), limit=limit, before_id=before_id)
+    next_cursor = data[-1]["id"] if len(data) == limit and data and "id" in data[-1] else None
 
     return jsonify({
         "success": True,
-        "data": data
+        "data": data,
+        "next_cursor": next_cursor,
     })
 
 
 @report_bp.route("/api/admin/reports/<int:bao_cao_id>", methods=["PUT"])
 @require_permission("reports:resolve")
 def api_update_report(bao_cao_id):
-    data = request.get_json(silent=True) or {}
+    from backend.middleware.auth_guard import get_current_scope, parse_json_object
+
+    data, err = parse_json_object(allow_empty=False)
+    if err:
+        return jsonify({"success": False, "message": err}), 400
 
     ok = cap_nhat_trang_thai_bao_cao(
         bao_cao_id=bao_cao_id,
         trang_thai=data.get("trang_thai"),
-        phan_hoi_quan_ly=data.get("phan_hoi_quan_ly")
+        phan_hoi_quan_ly=data.get("phan_hoi_quan_ly"),
+        scope=get_current_scope(),
     )
 
     return jsonify({
         "success": ok,
-        "message": "Đã cập nhật báo cáo" if ok else "Cập nhật thất bại"
+        "message": "Đã cập nhật báo cáo" if ok else "Cập nhật thất bại hoặc ngoài phạm vi quản lý"
     }), 200 if ok else 400

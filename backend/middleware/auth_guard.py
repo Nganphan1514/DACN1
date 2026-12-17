@@ -1,4 +1,5 @@
 from functools import wraps
+import logging
 import time
 
 from flask import g, jsonify, redirect, request, session
@@ -6,6 +7,8 @@ from flask_jwt_extended import get_jwt, get_jwt_identity, verify_jwt_in_request
 
 from core.ops_rules import ADMIN_PANEL_ROLES, ROLE_TAI_XE, co_quyen, co_quyen_trong_pham_vi
 from database.mysql_service import kiem_tra_tai_khoan_hoat_dong
+
+logger = logging.getLogger(__name__)
 
 _ACCOUNT_STATUS_CACHE = {}
 _ACCOUNT_CACHE_TTL = 20.0
@@ -24,11 +27,17 @@ def _is_account_active(user_id):
 
 def _is_token_version_valid(user_id, jwt_tv):
     """
-    FIX-10: Kiem tra token_version truc tiep theo Primary Key (da worker khong lech cache).
-    Neu jwt_tv is None (token cu/session) -> bo qua kiem tra version.
+    FIX-10 (P0/P1 hardened): Kiem tra token_version truc tiep theo Primary Key.
+    - Tu choi token cu khong co claim `tv` (jwt_tv is None).
+    - Fail-closed: tu choi token neu truy van DB gap loi.
     """
     if jwt_tv is None:
-        return True
+        return False
+    try:
+        expected_tv = int(jwt_tv)
+    except (TypeError, ValueError):
+        return False
+
     try:
         from database.mysql_service import db
 
@@ -41,11 +50,14 @@ def _is_token_version_valid(user_id, jwt_tv):
         if row.get("trang_thai") == "khoa":
             return False
         db_tv = row.get("token_version")
-        if db_tv is not None and int(db_tv) != int(jwt_tv):
+        if db_tv is None:
+            return False
+        if int(db_tv) != expected_tv:
             return False
         return True
-    except Exception:
-        return True
+    except Exception as exc:
+        logger.error("Kiem tra token_version that bai cho user_id=%s: %s", user_id, exc)
+        return False
 
 
 def invalidate_account_cache(user_id):
@@ -100,9 +112,9 @@ def get_current_user():
     return user
 
 
-def get_current_scope():
+def get_current_scope(user=None):
     """Tra ve dict Data Scope cua nguoi dung hien tai (luon lay tu server, khong tin client)."""
-    user = getattr(g, "current_user", None) or get_current_user()
+    user = user or getattr(g, "current_user", None) or get_current_user()
     if not user:
         return None
     return {
@@ -244,6 +256,7 @@ def resolve_driver_id(requested_tai_xe_id=None):
             return None, False
 
         # Kiem tra pham vi to chuc doi voi vai tro quan tri co scope (khong phai admin_he_thong)
+        # Fail-closed: neu truy van DB loi hoac khong tim thay tai xe -> tu choi truy cap.
         if user.get("vai_tro") != "admin_he_thong":
             try:
                 from database.mysql_service import db
@@ -258,11 +271,20 @@ def resolve_driver_id(requested_tai_xe_id=None):
                     """,
                     (target_id,),
                 )
-                if row and any(row.get(k) is not None for k in ("cong_ty_id", "chi_nhanh_id", "doi_xe_id")):
-                    if not co_quyen_trong_pham_vi(get_current_scope(user), row):
-                        return None, False
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.error(
+                    "Kiem tra pham vi tai xe that bai (user_id=%s, target_driver_id=%s): %s",
+                    user.get("id"),
+                    target_id,
+                    exc,
+                )
+                return None, False
+
+            if not row:
+                return None, False
+
+            if not co_quyen_trong_pham_vi(get_current_scope(user), row):
+                return None, False
         return target_id, True
 
     if user.get("vai_tro") != ROLE_TAI_XE:

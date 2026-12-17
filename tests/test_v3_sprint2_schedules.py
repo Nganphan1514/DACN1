@@ -98,6 +98,7 @@ def _make_jwt(app, user_id, vai_tro, tai_xe_id=None):
                 "cong_ty_id": 1,
                 "chi_nhanh_id": 10,
                 "doi_xe_id": 100,
+                "tv": 1,
             },
         )
 
@@ -110,7 +111,8 @@ def test_sprint2_api_endpoints_and_role_guards():
     tok_ql = _make_jwt(app, 22, ROLE_QUAN_LY)
     tok_tx = _make_jwt(app, 23, ROLE_TAI_XE, tai_xe_id=501)
 
-    with patch("backend.middleware.auth_guard._is_account_active", return_value=True):
+    with patch("backend.middleware.auth_guard._is_account_active", return_value=True), \
+         patch("backend.middleware.auth_guard._is_token_version_valid", return_value=True):
         # 1. Trung lich tra ve 409 Conflict qua /api/dispatch/schedules
         with patch(
             "backend.routes.scheduler_routes.tao_lich_chay_v3",

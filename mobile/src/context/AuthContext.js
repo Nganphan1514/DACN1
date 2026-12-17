@@ -66,6 +66,12 @@ export function AuthProvider({ children }) {
 
   async function updateApiUrl(newUrl) {
     const cleaned = normalizeApiUrl(newUrl || DEFAULT_API_URL);
+    if (cleaned !== apiUrl) {
+      // M4: Xoa token/user cu khi chuyen sang server khac de tranh gui nham token giua cac he thong
+      await AsyncStorage.multiRemove([STORAGE_KEYS.TOKEN, STORAGE_KEYS.USER]);
+      setToken(null);
+      setUser(null);
+    }
     await AsyncStorage.setItem(STORAGE_KEYS.API_URL, cleaned);
     setApiUrl(cleaned);
   }
