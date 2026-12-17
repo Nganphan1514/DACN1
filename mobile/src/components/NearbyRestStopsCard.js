@@ -11,9 +11,9 @@ function getCategoryIcon(category) {
 }
 
 function getCategoryColor(category) {
-  if (category === "fuel") return "#f59e0b";
-  if (category === "rest_area") return "#10b981";
-  return "#38bdf8";
+  if (category === "fuel") return COLORS.caution;
+  if (category === "rest_area") return COLORS.safe;
+  return COLORS.info;
 }
 
 export default function NearbyRestStopsCard({
@@ -28,21 +28,23 @@ export default function NearbyRestStopsCard({
     <View
       style={[
         styles.card,
-        drowsyAlertBanner && { borderColor: COLORS.danger, backgroundColor: "rgba(239,68,68,0.08)" },
+        drowsyAlertBanner && styles.cardAlert,
       ]}
     >
-      <View style={styles.rowBetween}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <View style={styles.header}>
+        <View style={styles.heading}>
           <Ionicons
             name="navigate-circle"
-            size={18}
+            size={22}
             color={gpsReady ? COLORS.safe : COLORS.caution}
           />
-          <Text style={styles.sectionLabel}>TRẠM XĂNG & TRẠM NGHỈ GẦN ĐÂY</Text>
+          <Text style={styles.title}>Trạm xăng & trạm nghỉ gần đây</Text>
         </View>
 
         <TouchableOpacity
           style={styles.refreshBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Cập nhật GPS"
           onPress={onRefreshGps}
           disabled={syncing}
         >
@@ -50,7 +52,7 @@ export default function NearbyRestStopsCard({
             <ActivityIndicator size="small" color={COLORS.primary} />
           ) : (
             <>
-              <Ionicons name="locate" size={14} color={COLORS.primary} />
+              <Ionicons name="locate" size={16} color={COLORS.info} />
               <Text style={styles.refreshText}>Cập nhật GPS</Text>
             </>
           )}
@@ -65,7 +67,10 @@ export default function NearbyRestStopsCard({
       ) : null}
 
       {gpsError ? (
-        <Text style={styles.errText}>{gpsError}</Text>
+        <View style={styles.errorBox}>
+          <Ionicons name="location-outline" size={18} color={COLORS.caution} />
+          <Text style={styles.errText}>{gpsError}</Text>
+        </View>
       ) : !stops.length ? (
         <Text style={styles.emptyText}>
           {syncing
@@ -73,29 +78,34 @@ export default function NearbyRestStopsCard({
             : "Bấm 'Cập nhật GPS' để tìm trạm xăng và trạm dừng nghỉ gần vị trí hiện tại."}
         </Text>
       ) : (
-        <View style={{ gap: 10, marginTop: 10 }}>
+        <View style={styles.stopList}>
           {stops.slice(0, 4).map((stop, idx) => {
             const accent = getCategoryColor(stop.category);
             return (
               <View key={`${stop.name}-${idx}`} style={styles.stopRow}>
-                <View style={[styles.iconBox, { backgroundColor: `${accent}20`, borderColor: `${accent}55` }]}>
-                  <Ionicons name={getCategoryIcon(stop.category)} size={18} color={accent} />
-                </View>
-
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.stopName} numberOfLines={1}>
-                    {stop.name}
-                  </Text>
-                  <Text style={[styles.stopMeta, TABULAR_NUMS]}>
-                    {stop.category_label || "Điểm dừng"} • Cách {stop.distance_km} km
-                  </Text>
+                <View style={styles.stopIdentity}>
+                  <View style={[styles.iconBox, { backgroundColor: `${accent}20`, borderColor: `${accent}55` }]}>
+                    <Ionicons name={getCategoryIcon(stop.category)} size={20} color={accent} />
+                  </View>
+                  <View style={styles.stopDetails}>
+                    <Text style={styles.stopName} numberOfLines={2}>
+                      {stop.name}
+                    </Text>
+                    <Text style={styles.stopMeta}>{stop.category_label || "Điểm dừng"}</Text>
+                    <View style={styles.distance}>
+                      <Ionicons name="location-outline" size={14} color={COLORS.info} />
+                      <Text style={[styles.distanceText, TABULAR_NUMS]}>Cách {stop.distance_km} km</Text>
+                    </View>
+                  </View>
                 </View>
 
                 <TouchableOpacity
                   style={styles.navBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Chỉ đường đến ${stop.name}`}
                   onPress={() => openNavigationToStop(stop)}
                 >
-                  <Ionicons name="arrow-redo-outline" size={14} color="#fff" />
+                  <Ionicons name="arrow-redo-outline" size={16} color={COLORS.textPrimary} />
                   <Text style={styles.navBtnText}>Chỉ đường</Text>
                 </TouchableOpacity>
               </View>
@@ -115,30 +125,44 @@ const styles = StyleSheet.create({
     borderColor: COLORS.borderSubtle,
     padding: 16,
   },
-  rowBetween: {
+  cardAlert: {
+    borderColor: COLORS.danger,
+  },
+  header: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 10,
+  },
+  heading: {
+    flexDirection: "row",
+    flexGrow: 1,
+    flexBasis: 144,
     alignItems: "center",
     gap: 8,
   },
-  sectionLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.6,
+  title: {
+    flex: 1,
+    color: COLORS.textPrimary,
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: "700",
   },
   refreshBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    justifyContent: "center",
+    gap: 6,
+    minWidth: 114,
+    minHeight: 48,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
+    paddingVertical: 6,
+    borderRadius: RADIUS.button,
     backgroundColor: COLORS.primaryTint,
   },
   refreshText: {
-    color: COLORS.primary,
-    fontSize: 11,
+    color: COLORS.info,
+    fontSize: 12,
     fontWeight: "700",
   },
   alertBox: {
@@ -147,70 +171,92 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 10,
     padding: 10,
-    borderRadius: 12,
+    borderRadius: RADIUS.button,
     backgroundColor: COLORS.dangerTint,
     borderWidth: 1,
     borderColor: COLORS.danger,
   },
   alertText: {
-    color: "#fecaca",
-    fontSize: 12.5,
+    color: COLORS.textPrimary,
+    fontSize: 14,
     fontWeight: "700",
     flex: 1,
-    lineHeight: 18,
+    lineHeight: 20,
   },
-  errText: {
-    color: COLORS.caution,
-    fontSize: 12.5,
-    marginTop: 10,
-    lineHeight: 18,
+  errorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 12,
+    padding: 10,
+    borderRadius: RADIUS.button,
+    backgroundColor: COLORS.cautionTint,
   },
+  errText: { color: COLORS.caution, fontSize: 14, lineHeight: 20, flex: 1 },
   emptyText: {
     color: COLORS.textMuted,
-    fontSize: 12.5,
-    marginTop: 10,
-    lineHeight: 18,
+    fontSize: 14,
+    marginTop: 12,
+    lineHeight: 20,
   },
+  stopList: { gap: 8, marginTop: 12 },
   stopRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
     alignItems: "center",
     gap: 10,
     padding: 10,
-    borderRadius: 14,
+    borderRadius: RADIUS.button,
     backgroundColor: COLORS.bgCanvas,
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
   },
+  stopIdentity: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    flexGrow: 1,
+    flexBasis: 142,
+  },
+  stopDetails: { flex: 1, minWidth: 0 },
   iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 38,
+    height: 38,
+    borderRadius: RADIUS.small,
     borderWidth: 1,
     justifyContent: "center",
     alignItems: "center",
   },
   stopName: {
     color: COLORS.textPrimary,
-    fontSize: 13.5,
+    fontSize: 15,
+    lineHeight: 20,
     fontWeight: "700",
   },
   stopMeta: {
-    color: COLORS.textSecondary,
-    fontSize: 11.5,
+    color: COLORS.textMuted,
+    fontSize: 12,
+    lineHeight: 18,
     marginTop: 2,
   },
+  distance: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  distanceText: { color: COLORS.info, fontSize: 12, lineHeight: 18, flexShrink: 1 },
   navBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    justifyContent: "center",
+    gap: 6,
+    minWidth: 48,
+    minHeight: 48,
     backgroundColor: COLORS.primaryDark,
     paddingHorizontal: 10,
     paddingVertical: 7,
-    borderRadius: 10,
+    borderRadius: RADIUS.small,
   },
   navBtnText: {
-    color: "#fff",
-    fontSize: 11.5,
-    fontWeight: "800",
+    color: COLORS.textPrimary,
+    fontSize: 12,
+    fontWeight: "700",
   },
 });

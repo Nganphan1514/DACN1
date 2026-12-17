@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   segBtn: { flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: "center" },
-  segBtnActive: { backgroundColor: COLORS.primary },
+  segBtnActive: { backgroundColor: COLORS.primaryDark },
   segText: { color: COLORS.textSecondary, fontSize: 12.5, fontWeight: "700" },
   segTextActive: { color: "#fff" },
   card: {
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     height: 50,
     borderRadius: RADIUS.button,
-    backgroundColor: COLORS.safe,
+    backgroundColor: COLORS.safeDark,
     justifyContent: "center",
     alignItems: "center",
   },

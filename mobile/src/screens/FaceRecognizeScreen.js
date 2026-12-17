@@ -102,9 +102,9 @@ export default function FaceRecognizeScreen() {
     : COLORS.primary;
 
   const badgeBg = recognized
-    ? COLORS.safe
+    ? COLORS.safeDark
     : faceDetected
-    ? COLORS.danger
+    ? COLORS.dangerDark
     : "rgba(15,23,42,0.85)";
 
   const driver = result?.driver;
@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   liveBtnStop: {
-    backgroundColor: COLORS.danger,
+    backgroundColor: COLORS.dangerDark,
   },
   btn: {
     backgroundColor: "#0891b2",

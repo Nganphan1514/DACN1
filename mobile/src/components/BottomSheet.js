@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { COLORS, RADIUS } from "../theme/tokens";
 
 export default function BottomSheet({ visible, title, subtitle, onClose, children }) {
@@ -20,25 +21,30 @@ export default function BottomSheet({ visible, title, subtitle, onClose, childre
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <TouchableOpacity style={styles.dismissArea} activeOpacity={1} onPress={onClose} />
-        <View style={styles.sheet}>
+        <SafeAreaView style={styles.sheet} edges={["bottom", "left", "right"]}>
           <View style={styles.handle} />
           <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              {title ? <Text style={styles.title}>{title}</Text> : null}
+            <View style={styles.heading}>
+              {title ? <Text style={styles.title} accessibilityRole="header">{title}</Text> : null}
               {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
             </View>
-            <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+            <TouchableOpacity
+              style={styles.closeBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Đóng"
+              onPress={onClose}
+            >
               <Ionicons name="close" size={20} color={COLORS.textSecondary} />
             </TouchableOpacity>
           </View>
           <ScrollView
             style={styles.body}
-            contentContainerStyle={{ paddingBottom: 24 }}
+            contentContainerStyle={styles.bodyContent}
             keyboardShouldPersistTaps="handled"
           >
             {children}
           </ScrollView>
-        </View>
+        </SafeAreaView>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -47,43 +53,59 @@ export default function BottomSheet({ visible, title, subtitle, onClose, childre
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(3, 7, 18, 0.78)",
+    backgroundColor: "rgba(3, 7, 18, 0.76)",
     justifyContent: "flex-end",
   },
   dismissArea: { flex: 1 },
   sheet: {
-    backgroundColor: COLORS.surfaceElevated,
+    alignSelf: "center",
+    width: "100%",
+    maxWidth: 640,
+    maxHeight: "86%",
+    backgroundColor: COLORS.surfaceCard,
     borderTopLeftRadius: RADIUS.sheet,
     borderTopRightRadius: RADIUS.sheet,
-    borderTopWidth: 1,
+    borderWidth: 1,
+    borderBottomWidth: 0,
     borderColor: COLORS.borderElevated,
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    maxHeight: "86%",
+    paddingTop: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.36,
+    shadowRadius: 16,
+    elevation: 8,
   },
   handle: {
-    width: 42,
-    height: 4,
-    borderRadius: 99,
-    backgroundColor: "rgba(255,255,255,0.22)",
+    width: 40,
+    height: 5,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.borderControl,
     alignSelf: "center",
-    marginBottom: 14,
+    marginBottom: 12,
   },
   header: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 14,
     marginBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderSubtle,
   },
-  title: { color: COLORS.textPrimary, fontSize: 18, fontWeight: "700" },
-  subtitle: { color: COLORS.textSecondary, fontSize: 12.5, marginTop: 3, lineHeight: 18 },
+  heading: { flex: 1, minWidth: 0 },
+  title: { color: COLORS.textPrimary, fontSize: 22, lineHeight: 30, fontWeight: "700" },
+  subtitle: { color: COLORS.textSecondary, fontSize: 14, marginTop: 4, lineHeight: 20 },
   closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "rgba(255,255,255,0.06)",
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.button,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1,
+    borderColor: COLORS.borderElevated,
     justifyContent: "center",
     alignItems: "center",
   },
   body: { flexGrow: 0 },
+  bodyContent: { paddingHorizontal: 16, paddingBottom: 20 },
 });

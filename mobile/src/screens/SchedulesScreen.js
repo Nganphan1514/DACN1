@@ -316,7 +316,7 @@ export default function SchedulesScreen() {
                 {canConfirm && (
                   <View style={styles.btnRow}>
                     <TouchableOpacity
-                      style={[styles.actionBtn, { backgroundColor: COLORS.safe, flex: 1 }]}
+                      style={[styles.actionBtn, { backgroundColor: COLORS.safeDark, flex: 1 }]}
                       onPress={() => handleConfirm(item.id)}
                     >
                       <Text style={styles.btnText}>Xác nhận lịch</Text>
@@ -384,7 +384,7 @@ export default function SchedulesScreen() {
             {["DOI_THOI_GIAN", "DOI_XE", "HUY_LICH"].map((t) => (
               <TouchableOpacity
                 key={t}
-                style={[styles.quickChip, changeType === t && { backgroundColor: COLORS.primary }]}
+                style={[styles.quickChip, changeType === t && { backgroundColor: COLORS.primaryDark }]}
                 onPress={() => setChangeType(t)}
               >
                 <Text style={styles.quickChipText}>{t}</Text>
@@ -430,13 +430,13 @@ export default function SchedulesScreen() {
                 <Text style={styles.chkName}>{it.ten_hang_muc}</Text>
                 <View style={{ flexDirection: "row", gap: 6 }}>
                   <TouchableOpacity
-                    style={[styles.chkBtn, ok && { backgroundColor: COLORS.safe }]}
+                    style={[styles.chkBtn, ok && { backgroundColor: COLORS.safeDark }]}
                     onPress={() => setItemResult(it.ma_hang_muc, "DAT")}
                   >
                     <Text style={styles.chkBtnText}>✓ Đạt</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={[styles.chkBtn, !ok && { backgroundColor: COLORS.danger }]}
+                    style={[styles.chkBtn, !ok && { backgroundColor: COLORS.dangerDark }]}
                     onPress={() => setItemResult(it.ma_hang_muc, "KHONG_DAT")}
                   >
                     <Text style={styles.chkBtnText}>✕ Lỗi</Text>
@@ -457,7 +457,7 @@ export default function SchedulesScreen() {
         />
 
         <TouchableOpacity
-          style={[styles.sheetPrimaryBtn, { backgroundColor: COLORS.safe }]}
+          style={[styles.sheetPrimaryBtn, { backgroundColor: COLORS.safeDark }]}
           onPress={submitChecklist}
         >
           <Text style={styles.btnText}>XÁC NHẬN CHECKLIST</Text>
@@ -468,7 +468,7 @@ export default function SchedulesScreen() {
 }
 
 function StepItem({ num, label, done, failed }) {
-  const bg = failed ? COLORS.danger : done ? COLORS.safe : COLORS.surfaceElevated;
+  const bg = failed ? COLORS.dangerDark : done ? COLORS.safeDark : COLORS.surfaceElevated;
   return (
     <View style={{ alignItems: "center", gap: 4 }}>
       <View style={[styles.stepCircle, { backgroundColor: bg }]}>
@@ -495,7 +495,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.borderSubtle,
   },
-  pillActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  pillActive: { backgroundColor: COLORS.primaryDark, borderColor: COLORS.primary },
   pillText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: "700" },
   activeBanner: {
     backgroundColor: COLORS.surfaceElevated,
@@ -579,7 +579,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     height: 52,
     borderRadius: RADIUS.button,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.primaryDark,
     justifyContent: "center",
     alignItems: "center",
   },

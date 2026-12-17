@@ -146,16 +146,18 @@ Trong 17 trang, `auth/login.html` và `admin/dashboard.html` chỉ dùng CSS chu
 ---
 
 ## Giai đoạn 5 — Design Tokens & Components dùng chung trên Mobile (`mobile/`)
-- [ ] **T5.1 — Cập nhật `mobile/src/theme/tokens.js`:**
-  - Tinh chỉnh bảng màu `COLORS`, `RADIUS`, giữ nguyên toàn bộ tên key đang được các màn hình tham chiếu; có thể bổ sung `SPACING`, `TYPOGRAPHY`, `SHADOWS` dùng chung.
-- [ ] **T5.2 — Cập nhật Navigation Shell trong `mobile/App.js`:**
-  - Trau chuốt `tabBarStyle`, `tabBarLabelStyle`, màu active/inactive, khoảng cách safe area đáy. **Giữ nguyên** tên route tab và phân nhánh `isDriver`.
-- [ ] **T5.3 — Làm đẹp 5 UI Components trong `mobile/src/components/`:**
-  - `BottomSheet.js`: Làm đẹp thanh kéo (drag handle), nền backdrop, tiêu đề sheet, bo góc `RADIUS.sheet`.
-  - `SlideToConfirm.js`: Trau chuốt track, thumb kéo, mũi tên hướng dẫn, nhãn văn bản; **giữ nguyên** gesture logic và callback `onConfirm`.
-  - `ToastBanner.js`: Đồng bộ màu sắc, icon ngữ nghĩa, shadow và bo góc.
-  - `SkeletonCard.js`: Tinh chỉnh nhịp pulse/shimmer và cấu trúc placeholder giống card thật.
-  - `NearbyRestStopsCard.js`: Làm đẹp thẻ gợi ý trạm dừng nghỉ gần nhất (icon khoảng cách, tên trạm, nút chỉ đường), **giữ nguyên** props và logic GPS/Map.
+- [x] **T5.1 — Cập nhật `mobile/src/theme/tokens.js`:**
+  - Đồng bộ màu nền, chữ và trạng thái với Web. Giữ toàn bộ key hiện có và bổ sung token bo góc nhỏ, khoảng cách và kiểu chữ dùng chung. Các nút và nhãn có chữ trắng dùng nền đậm để bảo đảm tương phản.
+- [x] **T5.2 — Cập nhật Navigation Shell trong `mobile/App.js`:**
+  - Làm rõ tab đang chọn bằng nền nhấn và biểu tượng đặc. Chuẩn hóa nhãn, vùng chạm tối thiểu 48 dp và khoảng đệm theo safe area đáy. Giữ nguyên tên route và phân nhánh `isDriver`.
+- [x] **T5.3 — Làm đẹp 5 UI Components trong `mobile/src/components/`:**
+  - `BottomSheet.js` có thanh nắm, nền phủ và tiêu đề rõ hơn, giữ bo góc `RADIUS.sheet` và tăng vùng chạm nút đóng lên 48 dp.
+  - `SlideToConfirm.js` có rãnh trượt, nút kéo và mũi tên chỉ hướng rõ hơn. Nhãn có thể xuống hai dòng. Giữ ngưỡng kéo và callback `onConfirm`.
+  - `ToastBanner.js` dùng biểu tượng, viền và màu tương ứng cho thành công, cảnh báo và lỗi. Đồng bộ bóng đổ và bo góc.
+  - `SkeletonCard.js` giữ nền thẻ ổn định, làm chậm nhịp chuyển độ mờ của các khối mô phỏng biểu tượng, tiêu đề và nội dung.
+  - `NearbyRestStopsCard.js` làm rõ tên trạm, loại điểm dừng và khoảng cách. Nút GPS và Chỉ đường có vùng chạm tối thiểu 48 dp. Giữ nguyên props, callback và luồng GPS/bản đồ.
+
+**Kiểm tra Giai đoạn 5 (17/12/2026).** Python đạt **70/70 ca**, Mobile đạt **4/4 ca**. Expo xuất bundle Web và Android thành công. Chrome với dữ liệu mô phỏng xác nhận đủ bốn tab của mỗi vai trò ở bốn kích thước, gồm safe area đáy 34 px. Đã kiểm tra đóng và cuộn sheet, kéo dưới và trên ngưỡng, ba loại toast, khung chờ tải, làm mới GPS và tọa độ chỉ đường. Chưa kiểm tra trực tiếp trên thiết bị Android hoặc iOS.
 
 ---
 

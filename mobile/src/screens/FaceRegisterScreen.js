@@ -713,7 +713,7 @@ const styles = StyleSheet.create({
   },
   secondaryBtnText: { color: COLORS.textSecondary, fontWeight: "700", fontSize: 13 },
   cancelBtn: {
-    backgroundColor: COLORS.danger,
+    backgroundColor: COLORS.dangerDark,
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 15,

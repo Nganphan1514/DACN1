@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   segBtn: { flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: "center" },
-  segBtnActive: { backgroundColor: COLORS.primary },
+  segBtnActive: { backgroundColor: COLORS.primaryDark },
   segText: { color: COLORS.textSecondary, fontSize: 11.5, fontWeight: "700" },
   infoBanner: {
     flexDirection: "row",
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     height: 52,
     borderRadius: RADIUS.button,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.primaryDark,
     justifyContent: "center",
     alignItems: "center",
   },

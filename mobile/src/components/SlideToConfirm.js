@@ -60,9 +60,12 @@ export default function SlideToConfirm({
       ]}
       onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
     >
-      <Text style={styles.label} numberOfLines={1}>
-        {label}
-      </Text>
+      <View style={styles.guide} pointerEvents="none">
+        <Text style={styles.label} numberOfLines={2}>
+          {label}
+        </Text>
+        <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+      </View>
       <Animated.View
         {...panResponder.current.panHandlers}
         style={[
@@ -70,7 +73,9 @@ export default function SlideToConfirm({
           { backgroundColor: disabled ? COLORS.textMuted : color, transform: [{ translateX }] },
         ]}
       >
-        <Ionicons name={icon} size={22} color="#fff" />
+        <View style={styles.thumbIcon} pointerEvents="none">
+          <Ionicons name={icon} size={18} color={COLORS.textPrimary} />
+        </View>
       </Animated.View>
     </View>
   );
@@ -78,27 +83,44 @@ export default function SlideToConfirm({
 
 const styles = StyleSheet.create({
   track: {
-    height: 56,
+    height: THUMB_SIZE + PADDING * 2,
     borderRadius: RADIUS.button,
-    backgroundColor: COLORS.bgCanvas,
+    backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
     justifyContent: "center",
     padding: PADDING,
     overflow: "hidden",
   },
-  label: {
+  guide: {
     position: "absolute",
-    left: 56,
-    right: 16,
+    left: THUMB_SIZE + PADDING * 2,
+    right: 10,
+    top: 0,
+    bottom: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  label: {
+    flex: 1,
     textAlign: "center",
-    color: COLORS.textSecondary,
+    color: COLORS.textPrimary,
     fontSize: 13,
+    lineHeight: 17,
     fontWeight: "700",
   },
   thumb: {
     width: THUMB_SIZE,
     height: THUMB_SIZE,
-    borderRadius: 11,
+    borderRadius: RADIUS.small,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  thumbIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.bgCanvas,
     justifyContent: "center",
     alignItems: "center",
   },

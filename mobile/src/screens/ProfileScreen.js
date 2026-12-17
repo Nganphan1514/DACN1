@@ -142,7 +142,7 @@ export default function ProfileScreen() {
             <Text style={styles.primaryBtnText}>Ở lại</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.primaryBtn, { flex: 1, backgroundColor: COLORS.danger }]}
+            style={[styles.primaryBtn, { flex: 1, backgroundColor: COLORS.dangerDark }]}
             onPress={() => {
               setLogoutSheet(false);
               logout();
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
     height: 50,
     borderRadius: RADIUS.button,
-    backgroundColor: COLORS.primary,
+    backgroundColor: COLORS.primaryDark,
     justifyContent: "center",
     alignItems: "center",
   },

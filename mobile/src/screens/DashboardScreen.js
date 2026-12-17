@@ -347,10 +347,10 @@ export default function DashboardScreen() {
                     styles.statusPill,
                     {
                       backgroundColor: isCamOffline
-                        ? COLORS.danger
+                        ? COLORS.dangerDark
                         : isCamDegraded
-                        ? COLORS.caution
-                        : COLORS.safe,
+                        ? COLORS.cautionDark
+                        : COLORS.safeDark,
                     },
                   ]}
                 >
@@ -369,7 +369,7 @@ export default function DashboardScreen() {
               </Text>
 
               <TouchableOpacity
-                style={[styles.aiCamBtn, isCamOffline && { backgroundColor: COLORS.danger }]}
+                style={[styles.aiCamBtn, isCamOffline && { backgroundColor: COLORS.dangerDark }]}
                 onPress={() => setAiCamModal(true)}
               >
                 <Ionicons name="eye-outline" size={18} color="#fff" />
@@ -518,7 +518,7 @@ const styles = StyleSheet.create({
     minWidth: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: COLORS.danger,
+    backgroundColor: COLORS.dangerDark,
     justifyContent: "center",
     alignItems: "center",
     paddingHorizontal: 3,
