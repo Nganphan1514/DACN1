@@ -24,7 +24,7 @@ echo.
 set PYTHONPATH=%~dp0
 set FLASK_HOST=0.0.0.0
 set FLASK_PORT=5000
-"venv\Scripts\python.exe" -m backend.app
+"venv\Scripts\python.exe" backend\app.py
 
 echo.
 echo [INFO] Server da dung.
