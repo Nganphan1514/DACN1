@@ -1,4 +1,18 @@
 from datetime import timedelta
+import os
+import sys
+
+# Ensure project root is on sys.path and backend/ does not shadow root packages (e.g. services/)
+_BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+_PROJECT_ROOT = os.path.dirname(_BACKEND_DIR)
+_NORM_BACKEND = os.path.normcase(os.path.realpath(_BACKEND_DIR))
+_NORM_ROOT = os.path.normcase(os.path.realpath(_PROJECT_ROOT))
+sys.path = [
+    p for p in sys.path
+    if os.path.normcase(os.path.realpath(p or os.getcwd())) != _NORM_BACKEND
+]
+if not any(os.path.normcase(os.path.realpath(p or os.getcwd())) == _NORM_ROOT for p in sys.path):
+    sys.path.insert(0, _PROJECT_ROOT)
 
 from flask import Flask, jsonify, redirect, render_template, request
 from flask_cors import CORS
